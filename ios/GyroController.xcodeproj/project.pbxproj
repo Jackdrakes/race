@@ -1,0 +1,459 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		17A44725A532A4238615137C /* WireProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12B00E7734E5A6E06FE3E4E /* WireProtocol.swift */; };
+		6794E06EA2DD9D845CEC7DB6 /* RelayIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66A0B977F3625D43E58D497A /* RelayIntegrationTests.swift */; };
+		682CABA14F6E495FA501E438 /* HapticService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB03349DA64C713F730F567 /* HapticService.swift */; };
+		73BCB1AF4D84F1962B8A5B26 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 639F6EFC59DF051199B1A918 /* QRScanner.swift */; };
+		7E0E88524B9D363CD40C19DC /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7AAE2287E55208DC50E9688 /* ConnectionView.swift */; };
+		8F357ECA2870B028FA8A730E /* GyroControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2625C1D89A5B4A23F54EE2 /* GyroControllerTests.swift */; };
+		A2B9FB4B3D3164E65C217F9C /* WebSocketService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64D75F4643B8ED5A4EFDDFA5 /* WebSocketService.swift */; };
+		A8021F8CA76C9FB7477B61B7 /* MotionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89645D77E94C82951554343D /* MotionService.swift */; };
+		D7BBD72557727785CE092285 /* LandscapeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82FF2542D6807D9734FD5EE2 /* LandscapeReader.swift */; };
+		E0B73269CEA025237AE7ACDD /* ControllerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D6BC96E37D487917D3B940 /* ControllerModel.swift */; };
+		E4A798522B8553C1560B7CF7 /* GyroControllerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7AA81619E6197FA2B40B7C /* GyroControllerApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		49EAE3667400F756609D63D0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A9073465D137B4AA0FF5B5E4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 931C985C5EAF3E97257BC323;
+			remoteInfo = GyroController;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1234BE11EE768DEC4C11E5BE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		639F6EFC59DF051199B1A918 /* QRScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
+		64D75F4643B8ED5A4EFDDFA5 /* WebSocketService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSocketService.swift; sourceTree = "<group>"; };
+		66A0B977F3625D43E58D497A /* RelayIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayIntegrationTests.swift; sourceTree = "<group>"; };
+		6F2625C1D89A5B4A23F54EE2 /* GyroControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GyroControllerTests.swift; sourceTree = "<group>"; };
+		82FF2542D6807D9734FD5EE2 /* LandscapeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandscapeReader.swift; sourceTree = "<group>"; };
+		86D6BC96E37D487917D3B940 /* ControllerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControllerModel.swift; sourceTree = "<group>"; };
+		89645D77E94C82951554343D /* MotionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionService.swift; sourceTree = "<group>"; };
+		AB7AA81619E6197FA2B40B7C /* GyroControllerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GyroControllerApp.swift; sourceTree = "<group>"; };
+		C527A258B6E3F4516863AFE6 /* GyroController.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GyroController.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D12B00E7734E5A6E06FE3E4E /* WireProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WireProtocol.swift; sourceTree = "<group>"; };
+		E7AAE2287E55208DC50E9688 /* ConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionView.swift; sourceTree = "<group>"; };
+		EAB03349DA64C713F730F567 /* HapticService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticService.swift; sourceTree = "<group>"; };
+		FABB51E099E3B416E501DF00 /* GyroControllerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GyroControllerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		007F5C628C82811208449950 /* Protocol */ = {
+			isa = PBXGroup;
+			children = (
+				D12B00E7734E5A6E06FE3E4E /* WireProtocol.swift */,
+			);
+			path = Protocol;
+			sourceTree = "<group>";
+		};
+		02FA0EA042B1E36F17E4A983 = {
+			isa = PBXGroup;
+			children = (
+				92D97FB0C7B762702EA10933 /* GyroController */,
+				67240E0D03BCBAE5319C370C /* GyroControllerTests */,
+				C28390C804CD9943EF6C78D2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		22B10F075F650078903FE48A /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				E7AAE2287E55208DC50E9688 /* ConnectionView.swift */,
+				82FF2542D6807D9734FD5EE2 /* LandscapeReader.swift */,
+				639F6EFC59DF051199B1A918 /* QRScanner.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		67240E0D03BCBAE5319C370C /* GyroControllerTests */ = {
+			isa = PBXGroup;
+			children = (
+				6F2625C1D89A5B4A23F54EE2 /* GyroControllerTests.swift */,
+				66A0B977F3625D43E58D497A /* RelayIntegrationTests.swift */,
+			);
+			path = GyroControllerTests;
+			sourceTree = "<group>";
+		};
+		92D97FB0C7B762702EA10933 /* GyroController */ = {
+			isa = PBXGroup;
+			children = (
+				1234BE11EE768DEC4C11E5BE /* Info.plist */,
+				FAFDE249DFD7A9C0286A9AD9 /* App */,
+				007F5C628C82811208449950 /* Protocol */,
+				D3A430B2A3C9586E0172BAB8 /* Services */,
+				A05367FF8A5E7647F562C4B4 /* ViewModels */,
+				22B10F075F650078903FE48A /* Views */,
+			);
+			path = GyroController;
+			sourceTree = "<group>";
+		};
+		A05367FF8A5E7647F562C4B4 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				86D6BC96E37D487917D3B940 /* ControllerModel.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		C28390C804CD9943EF6C78D2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C527A258B6E3F4516863AFE6 /* GyroController.app */,
+				FABB51E099E3B416E501DF00 /* GyroControllerTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D3A430B2A3C9586E0172BAB8 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				EAB03349DA64C713F730F567 /* HapticService.swift */,
+				89645D77E94C82951554343D /* MotionService.swift */,
+				64D75F4643B8ED5A4EFDDFA5 /* WebSocketService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		FAFDE249DFD7A9C0286A9AD9 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				AB7AA81619E6197FA2B40B7C /* GyroControllerApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		931C985C5EAF3E97257BC323 /* GyroController */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DEBAD7F747CDF5E889A12F38 /* Build configuration list for PBXNativeTarget "GyroController" */;
+			buildPhases = (
+				9A631E3EEFAD205030BE7F39 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GyroController;
+			packageProductDependencies = (
+			);
+			productName = GyroController;
+			productReference = C527A258B6E3F4516863AFE6 /* GyroController.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F295B7B00B3AD10C70B3784D /* GyroControllerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4B9B6AE4FA12CB0D830505C5 /* Build configuration list for PBXNativeTarget "GyroControllerTests" */;
+			buildPhases = (
+				F4B9A683917E92B864241C4D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				93930BFD9802CD046022E123 /* PBXTargetDependency */,
+			);
+			name = GyroControllerTests;
+			packageProductDependencies = (
+			);
+			productName = GyroControllerTests;
+			productReference = FABB51E099E3B416E501DF00 /* GyroControllerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A9073465D137B4AA0FF5B5E4 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = A7AED9B5238342953C6EABA9 /* Build configuration list for PBXProject "GyroController" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 02FA0EA042B1E36F17E4A983;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C28390C804CD9943EF6C78D2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				931C985C5EAF3E97257BC323 /* GyroController */,
+				F295B7B00B3AD10C70B3784D /* GyroControllerTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		9A631E3EEFAD205030BE7F39 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7E0E88524B9D363CD40C19DC /* ConnectionView.swift in Sources */,
+				E0B73269CEA025237AE7ACDD /* ControllerModel.swift in Sources */,
+				E4A798522B8553C1560B7CF7 /* GyroControllerApp.swift in Sources */,
+				682CABA14F6E495FA501E438 /* HapticService.swift in Sources */,
+				D7BBD72557727785CE092285 /* LandscapeReader.swift in Sources */,
+				A8021F8CA76C9FB7477B61B7 /* MotionService.swift in Sources */,
+				73BCB1AF4D84F1962B8A5B26 /* QRScanner.swift in Sources */,
+				A2B9FB4B3D3164E65C217F9C /* WebSocketService.swift in Sources */,
+				17A44725A532A4238615137C /* WireProtocol.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4B9A683917E92B864241C4D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F357ECA2870B028FA8A730E /* GyroControllerTests.swift in Sources */,
+				6794E06EA2DD9D845CEC7DB6 /* RelayIntegrationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		93930BFD9802CD046022E123 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 931C985C5EAF3E97257BC323 /* GyroController */;
+			targetProxy = 49EAE3667400F756609D63D0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		16AE644443928837DDC7A35D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = GyroController/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.gyro.GyroController;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		22DDD2C1E748F2B75EEE522F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.gyro.GyroControllerTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GyroController.app/GyroController";
+			};
+			name = Debug;
+		};
+		A5F65F20215754D957CE992C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D8E9AF207748BCDD3A0DCFA1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = GyroController/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.gyro.GyroController;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D9B7DAFBD0FADE4CFF711914 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		E676C07C51E15B6E86B4BF9F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.gyro.GyroControllerTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GyroController.app/GyroController";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4B9B6AE4FA12CB0D830505C5 /* Build configuration list for PBXNativeTarget "GyroControllerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				22DDD2C1E748F2B75EEE522F /* Debug */,
+				E676C07C51E15B6E86B4BF9F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A7AED9B5238342953C6EABA9 /* Build configuration list for PBXProject "GyroController" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5F65F20215754D957CE992C /* Debug */,
+				D9B7DAFBD0FADE4CFF711914 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DEBAD7F747CDF5E889A12F38 /* Build configuration list for PBXNativeTarget "GyroController" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				16AE644443928837DDC7A35D /* Debug */,
+				D8E9AF207748BCDD3A0DCFA1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A9073465D137B4AA0FF5B5E4 /* Project object */;
+}

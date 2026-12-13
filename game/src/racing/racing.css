@@ -1,0 +1,134 @@
+.rl {
+  min-height: 100vh;
+  --rl-ink: #f2f1eb;
+  --rl-muted: #9da5ab;
+  --rl-outline: #2b343b;
+  --rl-panel: #171e24;
+  --rl-orange: #ff875d;
+  --rl-mono: "SF Mono", Consolas, ui-monospace, monospace;
+  color: var(--rl-ink);
+  background: #11171c;
+  font-family: "Avenir Next", Avenir, system-ui, sans-serif;
+}
+.rl-top { border-bottom: 1px solid #282f34; }
+.rl-top-inner { max-width: 1440px; margin: auto; padding: 0 45px; height: 66px; display: flex; justify-content: space-between; align-items: center; }
+.rl a { text-decoration: none; color: inherit; }
+.rl-brand { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 800; letter-spacing: .17em; }
+.rl-brand img { width: 32px; height: 32px; }
+.rl-brand span { color: #505a61; }
+.rl-brand strong { color: var(--rl-orange); font-size: 11px; }
+.rl nav { display: flex; gap: 5px; align-items: center; font-size: 13px; }
+.rl nav a { padding: 9px 13px; border-radius: 6px; color: var(--rl-muted); }
+.rl nav a[aria-current] { color: var(--rl-ink); background: #242e34; }
+.rl nav a:hover { color: white; }
+.rl-shell { max-width: 1440px; margin: auto; padding: 34px 45px 24px; }
+.rl-heading { display: flex; gap: 18px; align-items: end; justify-content: space-between; margin-bottom: 25px; }
+.rl-location { display: flex; gap: 9px; align-items: center; color: #faa481; font: 600 11px var(--rl-mono); letter-spacing: .11em; }
+.rl-location span { width: 6px; height: 6px; border-radius: 50%; background: var(--rl-orange); box-shadow: 0 0 8px #ff875d77; }
+.rl h1 { margin: 8px 0 4px; font-size: clamp(38px, 5.1vw, 70px); letter-spacing: -.068em; line-height: 1.03; overflow-wrap: anywhere; }
+.rl-heading p { font-size: 14px; color: var(--rl-muted); }
+.rl-actions { display: flex; flex-wrap: wrap; gap: 9px; flex-shrink: 0; }
+.rl-pairing { position: relative; }
+.rl-pairing summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.rl-pairing summary::-webkit-details-marker { display: none; }
+.rl-pairing .connection-badge { border: 0; padding: 0; font-size: 11px; }
+.rl-pairing .pairing { position: absolute; z-index: 5; top: calc(100% + 8px); left: 0; width: min(260px, 90vw); background: var(--rl-panel); border-color: var(--rl-outline); box-shadow: 0 12px 30px #0009; }
+.rl-pairing .rl-timing { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; color: var(--rl-muted); font-size: 11px; }
+.rl-pairing .pairing-heading h2 { color: var(--rl-ink); }
+.rl-button { border: 1px solid #3a454c; color: var(--rl-ink); background: #1b242a; border-radius: 8px; padding: 10px 13px; min-height: 40px; font-size: 13px; font-weight: 670; }
+.rl-button:hover { background: #2b363b; }
+.rl button:disabled { opacity: .45; cursor: default; }
+.rl-primary { background: var(--rl-orange); color: #181a1c; border-color: var(--rl-orange); }
+.rl-primary:hover { background: #ffa17c; }
+.rl-primary span { margin-left: 7px; }
+.rl-grid { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) 302px; gap: 18px; }
+.rl-card { background: var(--rl-panel); border: 1px solid var(--rl-outline); border-radius: 13px; }
+.rl-stage { min-width: 0; overflow: hidden; }
+.rl-section-heading { min-height: 49px; display: flex; justify-content: space-between; align-items: center; padding: 0 15px; font-size: 14px; border-bottom: 1px solid var(--rl-outline); }
+.rl-section-heading > div { display: flex; gap: 10px; align-items: center; }
+.rl-section-icon { color: var(--rl-orange); font-size: 18px; }
+.rl-tag { padding: 4px 7px; border: 1px solid #3b484e; border-radius: 4px; color: #acb7ba; font: 10px var(--rl-mono); letter-spacing: .04em; }
+.rl-map-frame { position: relative; overflow: hidden; background: #222e2c; }
+.rl-map { display: block; width: 100%; aspect-ratio: 1.81; height: auto; }
+.rl-map.is-editing { cursor: crosshair; touch-action: none; }
+.rl-map-caption { position: absolute; bottom: 12px; left: 14px; display: flex; gap: 8px; align-items: center; font-size: 11px; color: #d2dbd2; background: #17201ce9; border: 1px solid #70917f50; border-radius: 6px; padding: 6px 8px; pointer-events: none; }
+.rl-map-caption i { width: 14px; height: 5px; background: #9ab3aa; border-radius: 2px; }
+.rl-map-footer, .rl-race-hud { background: #182026; border-top: 1px solid var(--rl-outline); display: grid; grid-template-columns: repeat(3, 1fr); }
+.rl-stat { padding: 12px 15px; display: grid; gap: 6px; min-width: 0; }
+.rl-stat + .rl-stat { border-left: 1px solid var(--rl-outline); }
+.rl-stat span { color: var(--rl-muted); font: 10px var(--rl-mono); letter-spacing: .035em; }
+.rl-stat strong { font: 600 clamp(15px, 1.7vw, 23px) var(--rl-mono); letter-spacing: -.04em; white-space: nowrap; }
+.rl-stat small { font-size: .62em; color: #a3adb2; letter-spacing: 0; }
+.rl-side { display: grid; gap: 11px; min-width: 0; }
+.rl-tabs { padding: 4px; display: grid; grid-template-columns: 1fr 1fr; background: #161e24; border: 1px solid var(--rl-outline); border-radius: 9px; gap: 4px; }
+.rl-tabs button { color: var(--rl-muted); font-size: 13px; font-weight: 650; border-radius: 6px; border: 1px solid transparent; padding: 6px; background: transparent; }
+.rl-tabs button[aria-pressed=true] { background: #2a3339; border-color: #3b454b; color: #f0eee8; }
+.rl-tools { padding: 15px; }
+.rl h2 { margin: 0; font-size: 15px; font-weight: 750; letter-spacing: -.015em; }
+.rl-corners { list-style: none; margin: 8px 0 10px; padding: 0; }
+.rl-corners li { display: flex; gap: 9px; align-items: center; padding: 7px 0; }
+.rl-corners li + li { border-top: 1px solid #ffffff0b; }
+.rl-corners li > span { color: #f1a88c; background: #382b28; font: 11px var(--rl-mono); padding: 4px; border-radius: 4px; }
+.rl-corners strong, .rl-cars strong { display: block; font-size: 12px; }
+.rl-corners small, .rl-cars small { display: block; font-size: 11px; color: var(--rl-muted); }
+.rl-files { display: grid; border-top: 1px solid var(--rl-outline); padding-top: 6px; }
+.rl-files button { width: 100%; display: flex; align-items: center; justify-content: space-between; border: 0; background: transparent; color: #dbe0dd; padding: 7px 3px; font-size: 12px; text-align: left; }
+.rl-files button:hover { color: var(--rl-orange); }
+.rl-files button span { color: var(--rl-orange); font-size: 15px; }
+.rl-muted { margin: 8px 0 12px; color: var(--rl-muted); font-size: 12px; line-height: 1.5; }
+.rl-field { display: grid; gap: 7px; margin: 13px 0; font-size: 12px; }
+.rl-field span { display: flex; justify-content: space-between; }
+.rl-field output { color: var(--rl-orange); font-family: var(--rl-mono); }
+.rl-field input:not([type=range]), .rl-race-settings select { background: #11171c; color: var(--rl-ink); border: 1px solid #3a454c; border-radius: 5px; padding: 7px; min-width: 0; }
+.rl-field [type=range] { margin: 0; width: 100%; accent-color: var(--rl-orange); }
+.rl-inline { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.rl-inline button { font-size: 11px; min-height: 33px; padding: 5px 8px; }
+.rl-coordinate { display: grid; gap: 4px; color: var(--rl-muted); font: 10px var(--rl-mono); margin-bottom: 12px; }
+.rl-race-settings { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 15px; }
+.rl-race-settings p { margin-top: 3px; color: var(--rl-muted); font-size: 11px; }
+.rl-race-settings label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.rl-cars { display: grid; gap: 8px; margin: 10px 0 13px; }
+.rl-cars button { display: flex; align-items: center; gap: 12px; background: #202930; text-align: left; border: 1px solid var(--rl-outline); color: var(--rl-ink); border-radius: 8px; padding: 9px; }
+.rl-cars button[aria-pressed=true] { border-color: #a56248; background: #2b2928; }
+.rl-car-icon { position: relative; width: 26px; height: 41px; border-radius: 40% 40% 23% 23%; background: currentColor; transform: rotate(-12deg) scale(.83); box-shadow: 0 2px 5px #0008; }
+.rl-car-icon::after { content: ''; position: absolute; inset: 9px 5px 10px; background: #131e28; border-radius: 40% 40% 20% 20%; }
+.rl-car-formula { width: 13px; margin: 0 6px; box-shadow: -8px 8px 0 -3px #0b0f13, 8px 8px 0 -3px #0b0f13, -8px -10px 0 -3px #0b0f13, 8px -10px 0 -3px #0b0f13; }
+.rl-car-formula::after { inset: 13px 2px 13px; }
+.rl-model-name { overflow-wrap: anywhere; }
+.rl-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; color: #88979d; font-size: 11px; }
+.rl-footer a:hover { color: var(--rl-orange); }
+.rl-error { color: #ffb190; background: #3b2723; border: 1px solid #765344; padding: 10px 12px; margin-bottom: 13px; border-radius: 7px; font-size: 13px; }
+.rl-live { overflow: hidden; }
+.rl-race-hud { grid-template-columns: .9fr .9fr 1.15fr 1fr; border: 0; }
+.rl-race-view { height: clamp(325px, calc(100svh - 373px), 740px); position: relative; }
+.rl-viewport { position: absolute; inset: 0; }
+.rl-viewport canvas { display: block; width: 100%; height: 100%; }
+.rl-countdown, .rl-result { position: absolute; inset: 0; display: grid; place-items: center; }
+.rl-countdown { font: 900 88px var(--rl-mono); color: white; text-shadow: 0 3px 15px black; pointer-events: none; }
+.rl-offroad { position: absolute; left: 15px; bottom: 15px; background: #20262ce9; padding: 9px; border-radius: 6px; color: var(--rl-orange); font: 12px var(--rl-mono); }
+.rl-offroad span { color: white; }
+.rl-result { background: #12181cc9; }
+.rl-result .rl-card { padding: 25px; text-align: center; display: grid; gap: 12px; }
+.rl-result h2 { font-size: 29px; }
+.rl-controls { display: flex; flex-wrap: wrap; gap: 10px 17px; padding: 11px 14px; font-size: 12px; color: var(--rl-muted); }
+.rl-controls span { display: inline-flex; align-items: center; gap: 5px; }
+.rl kbd { border-color: #40505a; background: #222e35; }
+.rl :focus-visible { outline: 2px solid var(--rl-orange); }
+@media (max-width: 1020px) {
+  .rl-shell, .rl-top-inner { padding-left: 23px; padding-right: 23px; }
+  .rl-grid { grid-template-columns: minmax(0, 1fr) 235px; gap: 12px; }
+}
+@media (max-width: 730px) {
+  .rl-grid { grid-template-columns: 1fr; }
+  .rl-shell { padding: 22px 13px; }
+  .rl-top-inner { padding: 0 13px; height: 56px; }
+  .rl-heading { align-items: start; flex-direction: column; margin-bottom: 15px; }
+  .rl nav a { padding: 6px; }
+  .rl-map-caption { bottom: 5px; left: 6px; }
+  .rl-stat { padding: 9px; }
+}
+@media (max-width: 390px) {
+  .rl-brand { gap: 6px; font-size: 11px; }
+  .rl-brand strong { display: none; }
+  .rl-stat span { font-size: 8px; }
+}

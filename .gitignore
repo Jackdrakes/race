@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+*.mobileprovision
+*.p12
