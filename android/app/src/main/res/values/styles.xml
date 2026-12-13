@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Gyro" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#CFF2A4</item>
+        <item name="android:windowBackground">#121713</item>
+        <item name="android:navigationBarColor">#121713</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

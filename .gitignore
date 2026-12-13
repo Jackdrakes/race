@@ -12,3 +12,7 @@ xcuserdata/
 *.xcresult/
 *.mobileprovision
 *.p12
+android/.gradle/
+android/local.properties
+android/.idea/
+android/.kotlin/

@@ -7,7 +7,7 @@ Gyro pairs a desktop 3D marble maze with an iPhone motion controller and native 
 The marble maze has one handcrafted level, one controller, and a keyboard fallback. Race Lab adds a separate desktop circuit editor, garage, and arcade race with phone controls and a keyboard fallback. See the root README for excluded features and verification status.
 
 ## 3. Monorepo structure
-`game/` contains the Vite client and Node relay. `ios/` contains the Xcode project, app, and XCTest target. Keep one root Git repository.
+`game/` contains the Vite client and Node relay. `ios/` contains the Xcode project, app, and XCTest target. `android/` contains the Android Studio project, app, and local tests. Keep one root Git repository.
 
 ## 4. Technology stack
 Use TypeScript, React, Vite, Three.js, Rapier, and ws for the game. Use SwiftUI, Core Motion, AVFoundation, Core Haptics, and URLSessionWebSocketTask on iOS.

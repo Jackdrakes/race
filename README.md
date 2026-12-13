@@ -73,6 +73,8 @@ If pairing fails, check **Settings → Privacy & Security → Local Network** on
 
 ## Wire protocol v1
 
+The native [Android controller](android/README.md) uses this same protocol for Maze and Race Lab.
+
 All application frames are UTF-8 JSON objects sent as WebSocket text to `/socket`. Every frame carries `version` (integer `1`), `type` (string), and `payload` (object). `controller.input` also requires a top-level `sequence`. The relay accepts messages up to 2 KiB, validates required fields, rejects malformed or role-forbidden messages, and clamps finite out-of-range numbers. Unknown fields are ignored.
 
 The QR text is a separate JSON object with exactly the connection data the controller needs:
