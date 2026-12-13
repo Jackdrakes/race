@@ -6,7 +6,7 @@ export type Role = 'game' | 'controller';
 export type GameMode = 'maze' | 'race';
 export type ControllerInput = { pitch: number; roll: number; throttle?: boolean; brake?: boolean };
 type Envelope<Type extends string, Payload> = { version: 1; type: Type; payload: Payload };
-export type Join = Envelope<'session.join', { role: Role; sessionId: string; game?: GameMode }>;
+export type Join = Envelope<'session.join', { role: Role; sessionId: string; game?: GameMode; gameToken?: string }>;
 export type Input = Envelope<'controller.input', ControllerInput> & { sequence: number };
 export type Command = Envelope<'game.command', { action: 'reset' }>;
 export type State = Envelope<'game.state', { status: 'ready' | 'playing' | 'completed'; elapsedTime: number }>;
@@ -30,10 +30,12 @@ export function decodeMessage(raw: string): Message | undefined {
   const { type, payload, sequence } = value;
   switch (type) {
     case 'session.join': {
-      const { role, sessionId, game } = payload;
+      const { role, sessionId, game, gameToken } = payload;
       if ((role === 'game' || role === 'controller') && typeof sessionId === 'string'
-        && /^[0-9a-f]{12}$/.test(sessionId) && (game === undefined || game === 'maze' || game === 'race')) {
-        return { version, type, payload: { role, sessionId, ...(game === undefined ? {} : { game }) } };
+        && /^[0-9a-f]{12}$/.test(sessionId) && (game === undefined || game === 'maze' || game === 'race')
+        && (gameToken === undefined || (role === 'game' && typeof gameToken === 'string' && /^[0-9a-f]{48}$/.test(gameToken)))) {
+        return { version, type, payload: { role, sessionId, ...(game === undefined ? {} : { game }),
+          ...(gameToken === undefined ? {} : { gameToken }) } };
       }
       return;
     }

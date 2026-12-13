@@ -10,7 +10,8 @@
     "dev": "node --import tsx server/dev.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "node --import tsx server/dev.ts --preview",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "start": "node --import tsx server/start.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

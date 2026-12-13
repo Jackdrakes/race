@@ -96,7 +96,7 @@ public final class ControllerActivity extends Activity implements SensorEventLis
         fields = row(content);
         address = new EditText(this);
         address.setSingleLine();
-        address.setHint("LAN address");
+        address.setHint("WebSocket address");
         fields.addView(address, new LinearLayout.LayoutParams(0, dp(48), 2));
         code = new EditText(this);
         code.setSingleLine();

@@ -87,7 +87,7 @@ The loopback-only `GET /api/pairing` returns those fields plus `gameAddress` (lo
 
 | Type | Sender → receiver | Payload |
 | --- | --- | --- |
-| `session.join` | Game or controller → relay | `role` is `game` or `controller`. `sessionId` is 12 lowercase hexadecimal characters. Optional `game` is `maze` (default) or `race`. First frame after opening. |
+| `session.join` | Game or controller → relay | `role` is `game` or `controller`. `sessionId` is 12 lowercase hexadecimal characters. Optional `game` is `maze` (default) or `race`. First frame after opening. Hosted browsers also include the `gameToken` from the pairing API. |
 | `session.ready` | Relay → joining client | `peerConnected` is a boolean. Confirms the assigned role. |
 | `session.peer` | Relay → paired client | `peerConnected` is a boolean. Sent when the other peer joins or leaves. |
 | `session.ping` | Relay → joined clients | Empty object. Application heartbeat for timeout detection. |
@@ -107,6 +107,19 @@ The loopback-only `GET /api/pairing` returns those fields plus `gameAddress` (lo
 A client has five seconds to join. The relay accepts one loopback browser per game mode and one controller per session. It sends controller input and commands only to the selected mode and returns only that game’s state and haptics. Duplicate browser slots or a second controller receive `role_busy`. The relay heartbeats every five seconds using WebSocket ping/pong and a `session.ping` frame, and terminates missing pong responses. Both clients time out after 16 seconds without relay messages and reconnect with exponential backoff from 400 ms to a maximum of eight seconds. After 10 minutes with no clients connected, the relay rotates the code and clears session state. Restarting the relay also creates a new code. Pair again if the app reports an expired code.
 
 The iPhone samples motion at approximately 60 Hz and sends the latest normalized snapshot at up to 45 Hz for Maze and 60 Hz for Race by default. Maze sending is adjustable from 15–60 Hz. Race settings offer a 60 Hz baseline and an experimental 120 Hz request for the sensor and sender. The phone reports measured sensor Hz and the 95th percentile sample gap, which depend on delivered motion timestamps. Race prefers fresh samples and prioritizes pedal changes. A short keepalive interval maintains pedal state during gaps in sensor delivery. The phone keeps only one motion write in flight. The relay drops duplicate or older sequences and drops motion if the receiving socket has a write backlog. The browser retains only the latest input, returning to neutral when it is 300 ms old for Maze, 130 ms old for Race, or on controller loss. Game status changes publish immediately, with timer updates capped at roughly 5 Hz. Haptics are event-driven and impacts are throttled at both ends.
+
+## Deploy on Railway
+
+Deploy `game/` as one Node service. The public URL serves the Maze at `/`, Race Lab at `/race`, and controller traffic at `/socket`. The game runs on the desktop browser. Install the native controller separately on the phone. Online pairing requires Android controller 0.1.2 or later. The current iOS controller already accepts secure WebSocket addresses.
+
+1. On Railway, create a service from this repository and set its root directory to `/game`.
+2. Set the build command to `npm run build`, the start command to `npm start`, and the healthcheck path to `/health`. Keep one replica. The production server listens on Railway's `PORT`.
+3. In **Settings → Networking**, generate a public domain. The server reads `RAILWAY_PUBLIC_DOMAIN` and advertises its `wss://` address automatically. For a custom domain, set `GYRO_PUBLIC_ORIGIN` to the exact HTTPS origin the browser opens.
+4. Open the public URL on the desktop, go to the game you want to play, and scan its **Controller** QR from the matching tab on your phone. The devices can use different networks.
+
+Each browser page gets its own pairing session. The phone QR contains the relay address and session code. The pairing API returns a separate browser token that stays out of the QR. A browser keeps its session through a temporary reconnect. Reloading the page or restarting the Node service can require scanning a fresh QR. Sessions live in memory on the one replica, and each session connects one controller. Multiplayer races use a separate design.
+
+To run the production server locally, run `npm ci`, `npm run build`, and `npm start` from `game/`, then open `http://127.0.0.1:8080/race`. Continue using `npm run dev` for the existing local Wi‑Fi pairing flow.
 
 ## Engineering and verification
 

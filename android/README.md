@@ -14,6 +14,6 @@ The Race tab requests 60 Hz by default. Tap **60 Hz** to request 120 Hz and chec
 
 From this directory, run `./gradlew assembleDebug testDebugUnitTest` to build the debug APK and run the local tests. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
-The relay still accepts one controller per session. Disconnect the iPhone before pairing the Android phone. The app accepts cleartext WebSocket pairing only to private IPv4 addresses and should be used on trusted Wi-Fi.
+The relay accepts one controller per session. Disconnect the iPhone before pairing the Android phone to the same session. The app accepts cleartext WebSocket pairing only to private IPv4 addresses on trusted Wi-Fi. Version 0.1.2 also accepts secure `wss://` pairing codes from the hosted game, which lets the phone and Mac use different networks.
 
 The debug APK builds and all five local tests pass. On an Android 15 emulator, the QR camera opens after permission is granted and returns to the controller after cancellation or permission denial. Scanning a pairing code, steering, pedals, and vibration still need a physical Android phone check.

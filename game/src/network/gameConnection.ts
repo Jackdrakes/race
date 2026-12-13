@@ -8,6 +8,7 @@ type Options = {
   onConnection: (state: ConnectionState) => void;
   onReset: () => void;
 };
+type PairingResponse = PairingInfo & { gameAddress: string; gameToken?: string };
 
 const neutral: ControllerInput = { pitch: 0, roll: 0 };
 
@@ -24,6 +25,7 @@ export function connectGame(options: Options) {
   let latest: { input: ControllerInput; at: number } | undefined;
   let state: GameState = { status: 'ready', elapsedTime: 0 };
   let lastStateAt = -Infinity;
+  let hostedPairing: PairingResponse | undefined;
 
   function send(message: ClientMessage) {
     if (socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 8192) {
@@ -43,17 +45,23 @@ export function connectGame(options: Options) {
 
   async function open() {
     try {
-      const response = await fetch('/api/pairing', { cache: 'no-store', signal: abort.signal });
-      if (!response.ok) throw new Error('Pairing unavailable');
-      const info: PairingInfo & { gameAddress: string } = await response.json();
+      let info = hostedPairing;
+      if (!info) {
+        const response = await fetch('/api/pairing', { cache: 'no-store', signal: abort.signal });
+        if (!response.ok) throw new Error('Pairing unavailable');
+        info = await response.json() as PairingResponse;
+      }
       if (abort.signal.aborted) return;
-      options.onPairing(info);
-      const nextSocket = new WebSocket(info.gameAddress);
+      const { gameAddress, gameToken, ...pairing } = info;
+      if (gameToken) hostedPairing = info;
+      options.onPairing(pairing);
+      const nextSocket = new WebSocket(gameAddress);
       socket = nextSocket;
       lastMessage = performance.now();
       let busy = false;
       nextSocket.addEventListener('open', () => {
-        send({ version, type: 'session.join', payload: { role: 'game', sessionId: info.sessionId, game: options.game } });
+        send({ version, type: 'session.join', payload: { role: 'game', sessionId: pairing.sessionId, game: options.game,
+          ...(gameToken ? { gameToken } : {}) } });
       });
       nextSocket.addEventListener('close', () => {
         if (abort.signal.aborted) return;
@@ -71,6 +79,7 @@ export function connectGame(options: Options) {
         lastMessage = performance.now();
         if (message.type === 'session.error') {
           busy = message.payload.code === 'role_busy';
+          if (gameToken && message.payload.code === 'invalid_session') hostedPairing = undefined;
         } else if (message.type === 'session.ready' || message.type === 'session.peer') {
           joined = true;
           attempts = 0;

@@ -43,7 +43,7 @@ Use descriptive names, typed protocol boundaries, and units in public interfaces
 Verify maze connectivity, fixed-step movement, reset and completion, protocol validation, connection loss, and both builds. Validate Core Motion, camera pairing, and haptic feel on physical hardware.
 
 ## 15. Security
-Use the relay on a trusted LAN. Keep the web UI and pairing API on loopback. Apply only the local-network ATS allowance. Avoid publishing the relay and never store credentials in Git.
+Use the development relay on a trusted LAN and keep the development web UI and pairing API on loopback. The hosted production server uses HTTPS/WSS, expiring sessions, and a separate browser token. Run one hosted replica while sessions live in memory. Keep the local-network ATS allowance and never store credentials in Git.
 
 ## 16. Performance
 Render on animation frames, simulate at 120 Hz, request 60 Hz iOS motion by default, and offer a measured 120 Hz prototype for Race. Keep only the latest motion sample for sending. Cap catch-up steps and throttle haptics.
