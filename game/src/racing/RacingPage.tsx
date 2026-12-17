@@ -44,6 +44,11 @@ export function RacingPage() {
   const [race, setRace] = useState<number | null>(null);
   const [readout, setReadout] = useState<RaceReadout>();
   const [connection, setConnection] = useState<ConnectionState>('starting');
+  const [transport, setTransport] = useState('');
+  const [rtcInfo, setRTCInfo] = useState<{ candidate?: string; setupMs?: number }>({});
+  const [benchmarkReport, setBenchmarkReport] = useState('');
+  const [benchmarkBusy, setBenchmarkBusy] = useState(false);
+  const benchmarkEnabled = new URLSearchParams(location.search).has('controllerBenchmark');
   const [pairing, setPairing] = useState<PairingInfo>();
   const controller = useRef<ReturnType<typeof connectGame>>(undefined);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -62,11 +67,27 @@ export function RacingPage() {
   const filename = circuit.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'gyro-circuit';
 
   useEffect(() => { document.title = 'Race Lab · Gyro'; }, []);
+  async function measureController(path: 'websocket' | 'webrtc', rate: number) {
+    setBenchmarkBusy(true);
+    try {
+      const { benchmarkController } = await import('../network/controllerBenchmark.ts');
+      const report = await benchmarkController(path, rate);
+      setBenchmarkReport(JSON.stringify(path === 'webrtc' ? { ...report, ...rtcInfo } : report, null, 2));
+    } catch (error) {
+      setBenchmarkReport(error instanceof Error ? error.message : 'Benchmark failed');
+    } finally {
+      setBenchmarkBusy(false);
+    }
+  }
   useEffect(() => {
     const network = connectGame({
       game: 'race',
       onPairing: setPairing,
       onConnection: setConnection,
+      onTransport(name, candidate, setupMs) {
+        setTransport(candidate ? `${name} (${candidate})` : name);
+        setRTCInfo({ candidate, setupMs });
+      },
       onReset: () => setRace(current => current === null ? null : current + 1),
     });
     controller.current = network;
@@ -214,6 +235,14 @@ export function RacingPage() {
           <details className="rl-pairing">
             <summary className="rl-button">Controller <ConnectionBadge state={connection} /></summary>
             <Pairing info={pairing} state={connection} game="race">
+              {transport && <div className="rl-timing"><span>Input {transport}</span></div>}
+              {benchmarkEnabled && <>
+                {[60, 100].map(rate => <div className="rl-timing" key={rate}>
+                  <button disabled={benchmarkBusy || connection !== 'connected'} onClick={() => void measureController('websocket', rate)}>WebSocket {rate} Hz</button>
+                  <button disabled={benchmarkBusy || !transport.startsWith('WebRTC') || transport === 'WebRTC connecting'} onClick={() => void measureController('webrtc', rate)}>WebRTC {rate} Hz</button>
+                </div>)}
+                {benchmarkReport && <pre>{benchmarkReport}</pre>}
+              </>}
               {race !== null && <div className="rl-timing">
                 <span>Browser {readout?.timing ? Math.round(readout.timing.framesPerSecond) + ' FPS' : '—'}</span>
                 <span>Physics {readout?.finished ? 'Stopped' : readout?.timing ? Math.round(readout.timing.stepsPerSecond) + ' / 120 Hz' : '— / 120 Hz'}</span>

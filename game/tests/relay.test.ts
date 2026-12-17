@@ -9,7 +9,7 @@ import { startRelay } from '../server/relay.ts';
 import { decodeMessage, type GameMode, type Message, type Role, version } from '../src/protocol/messages.ts';
 
 function connect(port: number, role: Role, sessionId: string, game?: GameMode,
-  hostedOptions: { origin?: string; gameToken?: string } = {}) {
+  hostedOptions: { origin?: string; gameToken?: string; rtc?: boolean } = {}) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}/socket`, { origin: hostedOptions.origin });
   const inbox: Message[] = [];
   socket.on('message', data => {
@@ -18,7 +18,7 @@ function connect(port: number, role: Role, sessionId: string, game?: GameMode,
   });
   const send = (type: string, payload: object, sequence?: number) =>
     socket.send(JSON.stringify({ version, type, payload, sequence }));
-  socket.on('open', () => send('session.join', { role, sessionId, game, gameToken: hostedOptions.gameToken }));
+  socket.on('open', () => send('session.join', { role, sessionId, game, gameToken: hostedOptions.gameToken, rtc: hostedOptions.rtc }));
   const next = async (type: Message['type']) => {
     for (let tries = 0; tries < 100; tries++) {
       const index = inbox.findIndex(message => message.type === type);
@@ -98,6 +98,33 @@ test('empty relay rotates an inactive pairing session', async () => {
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     assert.notEqual(relay.sessionId(), original);
+  } finally {
+    await relay.close();
+  }
+});
+
+test('signaling and RTT probes are scoped to the opted-in race peers', async () => {
+  const relay = await startRelay({ port: 0, webOrigin: 'http://127.0.0.1:5173' });
+  try {
+    const session = relay.sessionId();
+    const race = connect(relay.port, 'game', session, 'race', { rtc: true });
+    const maze = connect(relay.port, 'game', session, 'maze', { rtc: true });
+    await race.next('session.ready');
+    await maze.next('session.ready');
+    const controller = connect(relay.port, 'controller', session, 'race', { rtc: true });
+    assert.deepEqual((await controller.next('session.ready')).payload, { peerConnected: true, rtc: true });
+    assert.deepEqual((await race.next('session.peer')).payload, { peerConnected: true, rtc: true });
+    const offer = { id: '12345678-1234-1234-1234-123456789abc', kind: 'offer',
+      sdp: 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n' };
+    maze.send('rtc.signal', offer);
+    race.send('rtc.signal', offer);
+    assert.deepEqual((await controller.next('rtc.signal')).payload, offer);
+    race.send('rtc.probe', { sequence: 1, echo: false });
+    assert.deepEqual((await controller.next('rtc.probe')).payload, { sequence: 1, echo: false });
+    controller.send('rtc.probe', { sequence: 1, echo: true });
+    assert.deepEqual((await race.next('rtc.probe')).payload, { sequence: 1, echo: true });
+    assert.ok(!controller.inbox.some(message => message.type === 'rtc.signal'));
+    assert.ok(!maze.inbox.some(message => message.type === 'rtc.probe'));
   } finally {
     await relay.close();
   }

@@ -33,10 +33,7 @@ final class RelayIntegrationTests: XCTestCase {
         let url = try XCTUnwrap(gamePairing.url)
         let controller = WebSocketService()
         controller.selectGame(gameMode)
-        if gameMode == .race {
-            controller.frequency = 120
-            controller.raceSampleTimestamp = { 1 }
-        }
+        if gameMode == .race { controller.frequency = 120 }
         let game = URLSession.shared.webSocketTask(with: url)
         let stateReceived = expectation(description: "Controller received state")
         let hapticReceived = expectation(description: "Controller received haptic event")
@@ -49,7 +46,8 @@ final class RelayIntegrationTests: XCTestCase {
         let brakeFeedback = WireProtocol.Haptic(effect: .brake, intensity: 0.4, sharpness: 0.35)
         let brakeReceived = gameMode == .race ? expectation(description: "Controller received brake feedback") : nil
         var didReceiveHaptic = false
-        controller.readInput = { tilt }
+        var currentInput = tilt
+        controller.readInput = { currentInput }
         controller.onState = { value in
             if value == state { stateReceived.fulfill() }
         }
@@ -77,6 +75,7 @@ final class RelayIntegrationTests: XCTestCase {
             do {
                 try await send(.init(.join, WireProtocol.Join(role: .game, sessionId: pairing.sessionId, game: gameMode)))
                 var motionSeen = false
+                var awaitingRelease = false
                 while !Task.isCancelled {
                     guard case .string(let frame) = try await game.receive() else { continue }
                     let data = Data(frame.utf8)
@@ -91,7 +90,19 @@ final class RelayIntegrationTests: XCTestCase {
                         XCTAssertEqual(message.payload, tilt)
                         XCTAssertEqual(message.sequence, 0)
                         motionReceived.fulfill()
-                        if gameMode == .race { try await send(.init(.haptic, brakeFeedback)) }
+                        if gameMode == .race {
+                            currentInput.throttle = false
+                            awaitingRelease = true
+                            controller.sendPedalChange()
+                        } else {
+                            try await send(.init(.haptic, haptic))
+                        }
+                    case .input where awaitingRelease:
+                        let message = try JSONDecoder().decode(WireProtocol.Envelope<WireProtocol.Input>.self, from: data)
+                        guard message.payload.throttle == false else { continue }
+                        XCTAssertEqual(message.payload.roll, tilt.roll)
+                        awaitingRelease = false
+                        try await send(.init(.haptic, brakeFeedback))
                         try await send(.init(.haptic, haptic))
                     case .command:
                         let message = try JSONDecoder().decode(WireProtocol.Envelope<WireProtocol.Command>.self, from: data)

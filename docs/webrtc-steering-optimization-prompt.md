@@ -1,0 +1,7 @@
+# Race Lab WebRTC steering optimization prompt
+
+Review the older iPhone 16 and Mac benchmark logs and trace Race steering from the Core Motion timestamp through the iOS filter, send scheduling, WebRTC or WebSocket, browser input selection, and the physics step. Compare direct WebRTC and local WebSocket under the same conditions. Treat probe round-trip time, gaps between accepted control updates, and tilt-to-screen timing as separate measurements. Record where the logs can support a conclusion and where another physical test is needed.
+
+Look for skipped send opportunities, queued or stale samples, and extra waits around congestion recovery. Make the smallest code change that removes a demonstrated source of delay. Preserve steering direction, calibration, shared input ordering, pedal releases, neutralization after stale input, and automatic WebSocket fallback. Keep WebRTC opt-in in local development and leave deployment for a later task.
+
+Use a unitless 10–20 slider for Race sensitivity in the iPhone controller settings. Start at 15 with the same response as the existing default. A higher setting should make steering more sensitive. Keep the Maze sensitivity control compatible with its existing behavior. Test the sender edge cases and steering math with deterministic inputs. Build and run the relevant suites now. Save physical play and a controlled tilt-to-screen comparison for the follow-up test.

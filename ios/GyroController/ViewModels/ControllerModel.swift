@@ -14,11 +14,15 @@ final class ControllerModel: ObservableObject {
     @Published private(set) var state: WireProtocol.State?
     @Published private(set) var reading = MotionReading()
     @Published var sensitivity = 1.0 { didSet { motion.sensitivity = sensitivity } }
+    @Published var raceSensitivity = RaceSensitivity.standard { didSet { motion.raceSensitivity = raceSensitivity } }
     @Published var deadZone = 0.08 { didSet { motion.deadZone = deadZone } }
     @Published var frequency = 45.0 {
         didSet { if game == .maze { network.frequency = frequency } }
     }
     @Published var raceRate: RaceMotionRate = .standard {
+        didSet { if game == .race { applyMotionRate() } }
+    }
+    @Published var raceSendLimit = 0 {
         didSet { if game == .race { applyMotionRate() } }
     }
     @Published private(set) var measuredMotionRate: MotionRateSample?
@@ -33,12 +37,7 @@ final class ControllerModel: ObservableObject {
     var hapticsAvailable: Bool { haptics.supported }
 
     init() {
-        motion.onSample = { [weak self] in
-            guard let self, self.game == .race else { return }
-            self.network.offerInput()
-        }
         motion.onRate = { [weak self] in self?.measuredMotionRate = $0 }
-        network.raceSampleTimestamp = { [weak self] in self?.motion.sampleTimestamp }
         motion.onReading = { [weak self] in self?.reading = $0 }
         motion.onError = { [weak self] in self?.motionError = $0 }
         network.readInput = { [weak self] in
@@ -76,7 +75,8 @@ final class ControllerModel: ObservableObject {
 
     private func applyMotionRate() {
         let rate = game == .race ? raceRate : .standard
-        network.frequency = game == .race ? Double(rate.rawValue) : frequency
+        let sendRate = raceSendLimit == 0 ? rate.rawValue : min(rate.rawValue, raceSendLimit)
+        network.frequency = game == .race ? Double(sendRate) : frequency
         motion.setSamplingRate(rate)
     }
 
@@ -84,21 +84,21 @@ final class ControllerModel: ObservableObject {
         let next = held && connection == .connected && game == .race
         guard next != throttle else { return }
         throttle = next
-        network.offerInput(pedalChanged: true)
+        network.sendPedalChange()
     }
 
     func setBrake(_ held: Bool) {
         let next = held && connection == .connected && game == .race
         guard next != brake else { return }
         brake = next
-        network.offerInput(pedalChanged: true)
+        network.sendPedalChange()
     }
 
     func releasePedals() {
         guard throttle || brake else { return }
         throttle = false
         brake = false
-        network.offerInput(pedalChanged: true)
+        network.sendPedalChange()
     }
 
     func connect() {

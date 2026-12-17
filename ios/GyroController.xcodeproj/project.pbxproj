@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8AA000000000000000000001 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 8AA000000000000000000002 /* WebRTC */; };
+		8AA000000000000000000005 /* RTCInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AA000000000000000000006 /* RTCInput.swift */; };
 		17A44725A532A4238615137C /* WireProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = D12B00E7734E5A6E06FE3E4E /* WireProtocol.swift */; };
 		6794E06EA2DD9D845CEC7DB6 /* RelayIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66A0B977F3625D43E58D497A /* RelayIntegrationTests.swift */; };
 		682CABA14F6E495FA501E438 /* HapticService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB03349DA64C713F730F567 /* HapticService.swift */; };
@@ -31,6 +33,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		8AA000000000000000000006 /* RTCInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RTCInput.swift; sourceTree = "<group>"; };
 		1234BE11EE768DEC4C11E5BE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		639F6EFC59DF051199B1A918 /* QRScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
 		64D75F4643B8ED5A4EFDDFA5 /* WebSocketService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSocketService.swift; sourceTree = "<group>"; };
@@ -46,6 +49,15 @@
 		EAB03349DA64C713F730F567 /* HapticService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticService.swift; sourceTree = "<group>"; };
 		FABB51E099E3B416E501DF00 /* GyroControllerTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GyroControllerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8AA000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (8AA000000000000000000001 /* WebRTC in Frameworks */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		007F5C628C82811208449950 /* Protocol */ = {
@@ -119,6 +131,7 @@
 			children = (
 				EAB03349DA64C713F730F567 /* HapticService.swift */,
 				89645D77E94C82951554343D /* MotionService.swift */,
+				8AA000000000000000000006 /* RTCInput.swift */,
 				64D75F4643B8ED5A4EFDDFA5 /* WebSocketService.swift */,
 			);
 			path = Services;
@@ -140,6 +153,7 @@
 			buildConfigurationList = DEBAD7F747CDF5E889A12F38 /* Build configuration list for PBXNativeTarget "GyroController" */;
 			buildPhases = (
 				9A631E3EEFAD205030BE7F39 /* Sources */,
+				8AA000000000000000000004 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -147,6 +161,7 @@
 			);
 			name = GyroController;
 			packageProductDependencies = (
+				8AA000000000000000000002 /* WebRTC */,
 			);
 			productName = GyroController;
 			productReference = C527A258B6E3F4516863AFE6 /* GyroController.app */;
@@ -190,6 +205,7 @@
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C28390C804CD9943EF6C78D2 /* Products */;
+			packageReferences = (8AA000000000000000000003 /* WebRTC */,);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -210,6 +226,7 @@
 				682CABA14F6E495FA501E438 /* HapticService.swift in Sources */,
 				D7BBD72557727785CE092285 /* LandscapeReader.swift in Sources */,
 				A8021F8CA76C9FB7477B61B7 /* MotionService.swift in Sources */,
+				8AA000000000000000000005 /* RTCInput.swift in Sources */,
 				73BCB1AF4D84F1962B8A5B26 /* QRScanner.swift in Sources */,
 				A2B9FB4B3D3164E65C217F9C /* WebSocketService.swift in Sources */,
 				17A44725A532A4238615137C /* WireProtocol.swift in Sources */,
@@ -454,6 +471,21 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+/* Begin XCRemoteSwiftPackageReference section */
+		8AA000000000000000000003 /* WebRTC */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC.git";
+			requirement = {kind = exactVersion; version = 158.0.0; };
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8AA000000000000000000002 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8AA000000000000000000003 /* WebRTC */;
+			productName = WebRTC;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A9073465D137B4AA0FF5B5E4 /* Project object */;
 }

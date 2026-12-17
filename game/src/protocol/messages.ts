@@ -6,16 +6,19 @@ export type Role = 'game' | 'controller';
 export type GameMode = 'maze' | 'race';
 export type ControllerInput = { pitch: number; roll: number; throttle?: boolean; brake?: boolean };
 type Envelope<Type extends string, Payload> = { version: 1; type: Type; payload: Payload };
-export type Join = Envelope<'session.join', { role: Role; sessionId: string; game?: GameMode; gameToken?: string }>;
+export type Join = Envelope<'session.join', { role: Role; sessionId: string; game?: GameMode; gameToken?: string; rtc?: boolean }>;
 export type Input = Envelope<'controller.input', ControllerInput> & { sequence: number };
 export type Command = Envelope<'game.command', { action: 'reset' }>;
 export type State = Envelope<'game.state', { status: 'ready' | 'playing' | 'completed'; elapsedTime: number }>;
 export type Haptic = Envelope<'haptic.play', { effect: 'collision' | 'off_track' | 'brake' | 'exit' | 'reset'; intensity: number; sharpness: number }>;
-export type SessionStatus = Envelope<'session.ready' | 'session.peer', { peerConnected: boolean }>;
+export type SessionStatus = Envelope<'session.ready' | 'session.peer', { peerConnected: boolean; rtc?: boolean }>;
+export type IceServer = { urls: string[]; username?: string; credential?: string };
+export type RTCSignal = Envelope<'rtc.signal', { id: string; kind: 'offer' | 'answer' | 'stop'; sdp?: string; iceServers?: IceServer[] }>;
+export type Probe = Envelope<'rtc.probe', { sequence: number; echo: boolean }>;
 export type SessionError = Envelope<'session.error', { code: 'invalid_session' | 'role_busy' | 'invalid_message' | 'forbidden' }>;
 export type Ping = Envelope<'session.ping', Record<string, never>>;
-export type ClientMessage = Join | Input | Command | State | Haptic;
-export type ServerMessage = Input | Command | State | Haptic | SessionStatus | SessionError | Ping;
+export type ClientMessage = Join | Input | Command | State | Haptic | RTCSignal | Probe;
+export type ServerMessage = Input | Command | State | Haptic | SessionStatus | SessionError | Ping | RTCSignal | Probe;
 export type Message = ClientMessage | ServerMessage;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -30,12 +33,13 @@ export function decodeMessage(raw: string): Message | undefined {
   const { type, payload, sequence } = value;
   switch (type) {
     case 'session.join': {
-      const { role, sessionId, game, gameToken } = payload;
+      const { role, sessionId, game, gameToken, rtc } = payload;
       if ((role === 'game' || role === 'controller') && typeof sessionId === 'string'
         && /^[0-9a-f]{12}$/.test(sessionId) && (game === undefined || game === 'maze' || game === 'race')
-        && (gameToken === undefined || (role === 'game' && typeof gameToken === 'string' && /^[0-9a-f]{48}$/.test(gameToken)))) {
+        && (gameToken === undefined || (role === 'game' && typeof gameToken === 'string' && /^[0-9a-f]{48}$/.test(gameToken)))
+        && (rtc === undefined || typeof rtc === 'boolean')) {
         return { version, type, payload: { role, sessionId, ...(game === undefined ? {} : { game }),
-          ...(gameToken === undefined ? {} : { gameToken }) } };
+          ...(gameToken === undefined ? {} : { gameToken }), ...(rtc === undefined ? {} : { rtc }) } };
       }
       return;
     }
@@ -67,7 +71,23 @@ export function decodeMessage(raw: string): Message | undefined {
     }
     case 'session.ready':
     case 'session.peer':
-      if (typeof payload.peerConnected === 'boolean') return { version, type, payload: { peerConnected: payload.peerConnected } };
+      if (typeof payload.peerConnected === 'boolean') return { version, type, payload: { peerConnected: payload.peerConnected,
+        ...(payload.rtc === true ? { rtc: true } : {}) } };
+      return;
+    case 'rtc.signal': {
+      const { id, kind, sdp, iceServers } = payload;
+      if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return;
+      if (kind === 'stop') return { version, type, payload: { id, kind } };
+      if ((kind !== 'offer' && kind !== 'answer') || typeof sdp !== 'string' || !sdp.startsWith('v=0')
+        || sdp.length > 12_000 || !/^m=application /m.test(sdp) || /^m=(?!application )/m.test(sdp)
+        || (iceServers !== undefined && (kind !== 'offer' || !validIceServers(iceServers)))) return;
+      return { version, type, payload: { id, kind, sdp, ...(iceServers === undefined ? {} : { iceServers }) } };
+    }
+    case 'rtc.probe':
+      if (typeof payload.echo === 'boolean' && finite(payload.sequence)
+        && Number.isSafeInteger(payload.sequence) && payload.sequence >= 0) {
+        return { version, type, payload: { sequence: payload.sequence, echo: payload.echo } };
+      }
       return;
     case 'session.error': {
       const { code } = payload;
@@ -79,4 +99,12 @@ export function decodeMessage(raw: string): Message | undefined {
     case 'session.ping':
       return { version, type, payload: {} };
   }
+}
+
+export function validIceServers(value: unknown): value is IceServer[] {
+  return Array.isArray(value) && value.length <= 4 && value.every(server =>
+    isObject(server) && Array.isArray(server.urls) && server.urls.length > 0 && server.urls.length <= 4
+    && server.urls.every(url => typeof url === 'string' && /^(stun|stuns|turn|turns):\S+$/.test(url) && url.length <= 256)
+    && (server.username === undefined || (typeof server.username === 'string' && server.username.length <= 256))
+    && (server.credential === undefined || (typeof server.credential === 'string' && server.credential.length <= 256)));
 }

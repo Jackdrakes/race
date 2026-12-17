@@ -12,8 +12,14 @@ struct MotionReading {
     var input = WireProtocol.Input.neutral
 }
 
+enum RaceSensitivity {
+    static let range = 10.0...20.0
+    static let standard = 15.0
+}
+
 struct MotionFilter {
     var sensitivity = 1.0
+    var raceSensitivity = RaceSensitivity.standard
     var deadZone = 0.08
     var raceSteering = false
     private(set) var reading = MotionReading()
@@ -67,12 +73,15 @@ struct MotionFilter {
         let rollBlend = 1 - exp(-interval * rollRate)
         reading.pitchDegrees += (pitch - reading.pitchDegrees) * blend
         reading.rollDegrees += (roll - reading.rollDegrees) * rollBlend
-        reading.input = .init(pitch: normalized(reading.pitchDegrees), roll: normalized(reading.rollDegrees, fullTilt: raceSteering ? 24 : 25))
+        let mazeScale = min(2.5, max(0.5, sensitivity)) / 25
+        let raceSetting = min(RaceSensitivity.range.upperBound, max(RaceSensitivity.range.lowerBound, raceSensitivity))
+        let rollScale = raceSteering ? raceSetting / RaceSensitivity.standard / 24 : mazeScale
+        reading.input = .init(pitch: normalized(reading.pitchDegrees * mazeScale),
+                             roll: normalized(reading.rollDegrees * rollScale))
         return reading
     }
 
-    private func normalized(_ degrees: Double, fullTilt: Double = 25) -> Double {
-        let scaled = degrees * min(2.5, max(0.5, sensitivity)) / fullTilt
+    private func normalized(_ scaled: Double) -> Double {
         let threshold = min(0.3, max(0, deadZone))
         let amplitude = WireProtocol.unit((abs(scaled) - threshold) / (1 - threshold))
         return scaled < 0 ? -amplitude : amplitude
@@ -81,6 +90,7 @@ struct MotionFilter {
 
 enum RaceMotionRate: Int, CaseIterable {
     case standard = 60
+    case benchmark = 100
     case high = 120
 }
 
@@ -115,11 +125,57 @@ struct MotionRateMeter {
     }
 }
 
+private struct MotionSample {
+    let timestamp: TimeInterval
+    let receivedAt: TimeInterval
+    let quaternion: simd_quatd
+    let gravity: SIMD3<Double>
+
+    init(_ motion: CMDeviceMotion) {
+        timestamp = motion.timestamp
+        receivedAt = ProcessInfo.processInfo.systemUptime
+        let attitude = motion.attitude.quaternion
+        quaternion = simd_quatd(ix: attitude.x, iy: attitude.y, iz: attitude.z, r: attitude.w)
+        gravity = SIMD3(motion.gravity.x, motion.gravity.y, motion.gravity.z)
+    }
+}
+
+private final class RaceMotionSamples: @unchecked Sendable {
+    private let lock = NSLock()
+    private var latest: MotionSample?
+    private var measurement: MotionRateSample?
+    private var rate = MotionRateMeter()
+
+    func store(_ sample: MotionSample) {
+        lock.withLock {
+            if let result = rate.record(sample.timestamp) { measurement = result }
+            latest = sample
+        }
+    }
+
+    func takeLatest() -> (MotionSample?, MotionRateSample?) {
+        lock.withLock {
+            let result = (latest, measurement)
+            latest = nil
+            measurement = nil
+            return result
+        }
+    }
+}
+
 @MainActor
 final class MotionService {
     private let manager = CMMotionManager()
+    private let raceQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "Gyro Race Motion"
+        queue.qualityOfService = .userInteractive
+        queue.maxConcurrentOperationCount = 1
+        return queue
+    }()
+    private var raceSamples: RaceMotionSamples?
     private var filter = MotionFilter()
-    private(set) var sampleTimestamp: TimeInterval?
+    private var sampleTimestamp: TimeInterval?
     private var rateMeter = MotionRateMeter()
     private var streamID = 0
     private var samplingRate = RaceMotionRate.standard
@@ -128,13 +184,16 @@ final class MotionService {
     private(set) var reading = MotionReading()
     var side: LandscapeSide = .bottomOnLeft
     var onRate: ((MotionRateSample?) -> Void)?
-    var onSample: (() -> Void)?
     var onReading: ((MotionReading) -> Void)?
     var onError: ((String) -> Void)?
     var isAvailable: Bool { manager.isDeviceMotionAvailable }
     var sensitivity: Double {
         get { filter.sensitivity }
         set { filter.sensitivity = newValue }
+    }
+    var raceSensitivity: Double {
+        get { filter.raceSensitivity }
+        set { filter.raceSensitivity = newValue }
     }
     var deadZone: Double {
         get { filter.deadZone }
@@ -143,10 +202,18 @@ final class MotionService {
 
     var raceSteering: Bool {
         get { filter.raceSteering }
-        set { filter.raceSteering = newValue }
+        set {
+            guard filter.raceSteering != newValue else { return }
+            filter.raceSteering = newValue
+            if manager.isDeviceMotionActive {
+                stopSampling()
+                start()
+            }
+        }
     }
 
     var currentInput: WireProtocol.Input {
+        consumeRaceSample()
         let timeout = raceSteering ? 0.10 : 0.25
         guard let receivedAt, ProcessInfo.processInfo.systemUptime - receivedAt < timeout else { return .neutral }
         return reading.input
@@ -165,35 +232,57 @@ final class MotionService {
         streamID += 1
         let currentStream = streamID
         manager.deviceMotionUpdateInterval = 1 / Double(samplingRate.rawValue)
-        manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, error in
-            MainActor.assumeIsolated {
-                guard let self, self.streamID == currentStream, self.manager.isDeviceMotionActive else { return }
-                guard let motion else {
-                    if let error { self.onError?(error.localizedDescription) }
-                    return
+        if raceSteering {
+            let samples = RaceMotionSamples()
+            raceSamples = samples
+            manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: raceQueue) { [weak self] motion, error in
+                if let motion { samples.store(MotionSample(motion)) }
+                else if let error {
+                    let message = error.localizedDescription
+                    Task { @MainActor in
+                        guard let self, self.streamID == currentStream else { return }
+                        self.onError?(message)
+                    }
                 }
-                let timestamp = motion.timestamp
-                guard timestamp.isFinite, timestamp > (self.sampleTimestamp ?? -.infinity) else { return }
-                let measurement = self.rateMeter.record(timestamp)
-                let attitude = motion.attitude.quaternion
-                let quaternion = simd_quatd(ix: attitude.x, iy: attitude.y, iz: attitude.z, r: attitude.w)
-                let gravity = SIMD3(motion.gravity.x, motion.gravity.y, motion.gravity.z)
-                let dt = self.sampleTimestamp.map { timestamp - $0 } ?? self.manager.deviceMotionUpdateInterval
-                self.sampleTimestamp = timestamp
-                let now = ProcessInfo.processInfo.systemUptime
-                self.receivedAt = now
-                self.reading = self.filter.process(quaternion, gravity: gravity, side: self.side, dt: dt)
-                self.onSample?()
-                if let measurement { self.onRate?(measurement) }
-                if now - self.lastDisplayAt >= 1.0 / 20.0 {
-                    self.lastDisplayAt = now
-                    self.onReading?(self.reading)
+            }
+        } else {
+            manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] motion, error in
+                MainActor.assumeIsolated {
+                    guard let self, self.streamID == currentStream, self.manager.isDeviceMotionActive else { return }
+                    guard let motion else {
+                        if let error { self.onError?(error.localizedDescription) }
+                        return
+                    }
+                    self.process(MotionSample(motion))
                 }
             }
         }
     }
 
+    private func consumeRaceSample() {
+        guard let raceSamples else { return }
+        let (sample, measurement) = raceSamples.takeLatest()
+        if let sample { process(sample) }
+        if let measurement { onRate?(measurement) }
+    }
+
+    private func process(_ sample: MotionSample) {
+        guard sample.timestamp.isFinite, sample.timestamp > (sampleTimestamp ?? -.infinity) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if raceSteering && now - sample.receivedAt >= 0.10 { return }
+        let dt = sampleTimestamp.map { sample.timestamp - $0 } ?? manager.deviceMotionUpdateInterval
+        sampleTimestamp = sample.timestamp
+        receivedAt = sample.receivedAt
+        reading = filter.process(sample.quaternion, gravity: sample.gravity, side: side, dt: dt)
+        if !raceSteering, let measurement = rateMeter.record(sample.timestamp) { onRate?(measurement) }
+        if now - lastDisplayAt >= 1.0 / 20.0 {
+            lastDisplayAt = now
+            onReading?(reading)
+        }
+    }
+
     func calibrate() {
+        consumeRaceSample()
         filter.calibrate()
         reading = MotionReading()
         onReading?(reading)
@@ -209,6 +298,7 @@ final class MotionService {
     private func stopSampling() {
         streamID += 1
         manager.stopDeviceMotionUpdates()
+        raceSamples = nil
         sampleTimestamp = nil
         receivedAt = nil
         rateMeter = MotionRateMeter()

@@ -252,7 +252,8 @@ struct ConnectionView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func slider(_ name: String, value: Binding<Double>, range: ClosedRange<Double>, display: String) -> some View {
+    private func slider(_ name: String, value: Binding<Double>, range: ClosedRange<Double>, display: String,
+                        step: Double? = nil) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack {
                 Text(name)
@@ -260,7 +261,11 @@ struct ConnectionView: View {
                 Text(display).monospacedDigit().foregroundStyle(accent)
             }
             .font(.caption.weight(.semibold))
-            Slider(value: value, in: range) { Text(name) }
+            if let step {
+                Slider(value: value, in: range, step: step) { Text(name) }
+            } else {
+                Slider(value: value, in: range) { Text(name) }
+            }
         }
     }
 
@@ -269,8 +274,13 @@ struct ConnectionView: View {
             ScrollView {
                 HStack(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 10) {
-                        slider("Sensitivity", value: $model.sensitivity, range: 0.5...2.5,
-                               display: String(format: "%.1f×", model.sensitivity))
+                        if model.game == .race {
+                            slider("Sensitivity", value: $model.raceSensitivity, range: RaceSensitivity.range,
+                                   display: String(Int(model.raceSensitivity)), step: 1)
+                        } else {
+                            slider("Sensitivity", value: $model.sensitivity, range: 0.5...2.5,
+                                   display: String(format: "%.1f×", model.sensitivity))
+                        }
                         slider("Dead zone", value: $model.deadZone, range: 0...0.3, display: "\(Int(model.deadZone * 100))%")
                         if model.game == .race {
                             VStack(alignment: .leading, spacing: 5) {
@@ -281,6 +291,11 @@ struct ConnectionView: View {
                                     }
                                 }
                                 .pickerStyle(.segmented)
+                                Picker("Send limit", selection: $model.raceSendLimit) {
+                                    Text("Match sensor").tag(0)
+                                    Text("60 Hz").tag(60)
+                                    Text("100 Hz").tag(100)
+                                }
                                 if !model.motionAvailable {
                                     Text("Motion sensors unavailable")
                                 } else if let rate = model.measuredMotionRate {

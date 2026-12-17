@@ -10,6 +10,7 @@ enum WireProtocol {
         case error = "session.error", ping = "session.ping"
         case input = "controller.input", command = "game.command", state = "game.state"
         case haptic = "haptic.play"
+        case rtcSignal = "rtc.signal", rtcProbe = "rtc.probe"
     }
 
     struct Envelope<Payload: Codable>: Codable {
@@ -35,6 +36,26 @@ enum WireProtocol {
         let role: Role
         let sessionId: String
         var game: GameMode? = nil
+        var rtc: Bool? = nil
+    }
+
+    struct ICE: Codable {
+        let urls: [String]
+        let username: String?
+        let credential: String?
+    }
+
+    struct RTCSignal: Codable {
+        enum Kind: String, Codable { case offer, answer, stop }
+        let id: String
+        let kind: Kind
+        var sdp: String? = nil
+        var iceServers: [ICE]? = nil
+    }
+
+    struct Probe: Codable {
+        let sequence: UInt64
+        let echo: Bool
     }
 
     struct Input: Codable, Equatable {
@@ -79,13 +100,15 @@ enum WireProtocol {
 
     enum Incoming {
         case ready(Bool), peer(Bool), ping, error(RelayError.Code), state(State), haptic(Haptic)
+        case rtcSignal(RTCSignal), rtcProbe(Probe)
     }
 
     static func incoming(_ text: String) -> Incoming? {
-        guard text.utf8.count <= 2048 else { return nil }
+        guard text.utf8.count <= 16_384 else { return nil }
         let data = Data(text.utf8)
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data), header.version == version else { return nil }
+        guard header.type == .rtcSignal || data.count <= 2048 else { return nil }
         func payload<T: Codable>(_ type: T.Type) -> T? {
             (try? decoder.decode(Envelope<T>.self, from: data))?.payload
         }
@@ -102,6 +125,17 @@ enum WireProtocol {
         case .haptic:
             guard let haptic = payload(Haptic.self), haptic.intensity.isFinite, haptic.sharpness.isFinite else { return nil }
             return .haptic(.init(effect: haptic.effect, intensity: unit(haptic.intensity), sharpness: unit(haptic.sharpness)))
+        case .rtcSignal:
+            guard let signal = payload(RTCSignal.self), UUID(uuidString: signal.id) != nil,
+                  (signal.iceServers?.count ?? 0) <= 4 else { return nil }
+            if signal.kind != .stop {
+                guard let sdp = signal.sdp, sdp.hasPrefix("v=0"), sdp.utf8.count <= 12_000 else { return nil }
+                let media = sdp.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("m=") }
+                guard !media.isEmpty, media.allSatisfy({ $0.hasPrefix("m=application ") }) else { return nil }
+            }
+            return .rtcSignal(signal)
+        case .rtcProbe:
+            return payload(Probe.self).map(Incoming.rtcProbe)
         case .join, .input, .command: return nil
         }
     }

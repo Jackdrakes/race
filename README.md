@@ -1,6 +1,6 @@
 # Gyro
 
-Gyro offers a 3D marble maze and the Race Lab circuit editor and arcade racer in a desktop browser. The native Gyro Controller app lets you steer by tilting an iPhone and uses Core Haptics for maze impacts, reset, completion, and race contact and off-track cues. Both devices communicate through a local WebSocket relay.
+Gyro offers a 3D marble maze and the Race Lab circuit editor and arcade racer in a desktop browser. The native Gyro Controller app lets you steer by tilting an iPhone and uses Core Haptics for maze impacts, reset, completion, and race contact and off-track cues. The browser and phone pair through a local or hosted WebSocket relay. Race Lab attempts direct WebRTC by default and falls back to WebSocket.
 
 ## Play on the Mac
 
@@ -75,7 +75,7 @@ If pairing fails, check **Settings → Privacy & Security → Local Network** on
 
 The native [Android controller](android/README.md) uses this same protocol for Maze and Race Lab.
 
-All application frames are UTF-8 JSON objects sent as WebSocket text to `/socket`. Every frame carries `version` (integer `1`), `type` (string), and `payload` (object). `controller.input` also requires a top-level `sequence`. The relay accepts messages up to 2 KiB, validates required fields, rejects malformed or role-forbidden messages, and clamps finite out-of-range numbers. Unknown fields are ignored.
+Application frames are UTF-8 JSON objects sent as WebSocket text to `/socket`. The Race WebRTC transport uses the same JSON input frames on its DataChannel. Every frame carries `version` (integer `1`), `type` (string), and `payload` (object). `controller.input` also requires a top-level `sequence`. The relay accepts ordinary messages up to 2 KiB and WebRTC signaling up to 16 KiB. It validates required fields, rejects malformed or role-forbidden messages, and clamps finite out-of-range numbers. Unknown fields are ignored.
 
 The QR text is a separate JSON object with exactly the connection data the controller needs:
 
@@ -87,15 +87,17 @@ The loopback-only `GET /api/pairing` returns those fields plus `gameAddress` (lo
 
 | Type | Sender → receiver | Payload |
 | --- | --- | --- |
-| `session.join` | Game or controller → relay | `role` is `game` or `controller`. `sessionId` is 12 lowercase hexadecimal characters. Optional `game` is `maze` (default) or `race`. First frame after opening. Hosted browsers also include the `gameToken` from the pairing API. |
-| `session.ready` | Relay → joining client | `peerConnected` is a boolean. Confirms the assigned role. |
-| `session.peer` | Relay → paired client | `peerConnected` is a boolean. Sent when the other peer joins or leaves. |
+| `session.join` | Game or controller → relay | `role` is `game` or `controller`. `sessionId` is 12 lowercase hexadecimal characters. Optional `game` is `maze` (default) or `race`. First frame after opening. Hosted browsers also include the `gameToken` from the pairing API. Race peers advertise experimental signaling support with optional `rtc: true`. |
+| `session.ready` | Relay → joining client | `peerConnected` is a boolean. Confirms the assigned role. Optional `rtc: true` means both paired Race peers advertised support. |
+| `session.peer` | Relay → paired client | `peerConnected` is a boolean. Sent when the other peer joins or leaves. Optional `rtc: true` has the same meaning as in `session.ready`. |
 | `session.ping` | Relay → joined clients | Empty object. Application heartbeat for timeout detection. |
 | `session.error` | Relay → rejected client | `code` is `invalid_session`, `role_busy`, `invalid_message`, or `forbidden`. Followed by a policy close (1008). |
 | `controller.input` | Controller → game | `pitch` and `roll` are finite numbers clamped to `[-1,1]`. Positive pitch is forward. Positive roll is right. Optional boolean `throttle` and `brake` fields represent held race pedals and default to released when absent. `sequence` is a nonnegative safe integer that increases per socket. |
 | `game.command` | Controller → game | `action` is `reset`. |
 | `game.state` | Game → controller | `status` is `ready`, `playing`, or `completed`. `elapsedTime` is seconds clamped to `[0,86400]`. The relay sends cached state when a controller joins. |
 | `haptic.play` | Game → controller | `effect` is `collision`, `off_track`, `brake`, `exit`, or `reset`. Finite `intensity` and `sharpness` are clamped to `[0,1]`. |
+| `rtc.signal` | Paired Race peers via relay | `id` identifies the negotiation. Browser sends `kind: "offer"`, iOS sends `kind: "answer"`, and either peer can send `kind: "stop"`. Offers and answers carry data-only `sdp` with gathered ICE candidates. Offers can include `iceServers`. |
+| `rtc.probe` | Browser → controller → browser | `sequence` is a nonnegative safe integer. The browser sends `echo: false` and the controller returns `echo: true` on the same transport for RTT measurement. |
 
 ```json
 {"version":1,"type":"controller.input","sequence":123,"payload":{"pitch":0.25,"roll":-0.42}}
@@ -106,7 +108,9 @@ The loopback-only `GET /api/pairing` returns those fields plus `gameAddress` (lo
 
 A client has five seconds to join. The relay accepts one loopback browser per game mode and one controller per session. It sends controller input and commands only to the selected mode and returns only that game’s state and haptics. Duplicate browser slots or a second controller receive `role_busy`. The relay heartbeats every five seconds using WebSocket ping/pong and a `session.ping` frame, and terminates missing pong responses. Both clients time out after 16 seconds without relay messages and reconnect with exponential backoff from 400 ms to a maximum of eight seconds. After 10 minutes with no clients connected, the relay rotates the code and clears session state. Restarting the relay also creates a new code. Pair again if the app reports an expired code.
 
-The iPhone samples motion at approximately 60 Hz and sends the latest normalized snapshot at up to 45 Hz for Maze and 60 Hz for Race by default. Maze sending is adjustable from 15–60 Hz. Race settings offer a 60 Hz baseline and an experimental 120 Hz request for the sensor and sender. The phone reports measured sensor Hz and the 95th percentile sample gap, which depend on delivered motion timestamps. Race prefers fresh samples and prioritizes pedal changes. A short keepalive interval maintains pedal state during gaps in sensor delivery. The phone keeps only one motion write in flight. The relay drops duplicate or older sequences and drops motion if the receiving socket has a write backlog. The browser retains only the latest input, returning to neutral when it is 300 ms old for Maze, 130 ms old for Race, or on controller loss. Game status changes publish immediately, with timer updates capped at roughly 5 Hz. Haptics are event-driven and impacts are throttled at both ends.
+The iPhone samples motion at approximately 60 Hz and sends the latest normalized snapshot at 45 Hz for Maze and 60 Hz for Race by default. Maze sending is adjustable from 15–60 Hz. Race offers 60, 100, and 120 Hz sensor requests and a separate send limit. The phone reports measured sensor Hz and the 95th percentile sample gap from delivered motion timestamps. A single cadence serves both Race transports, repeats the current pedal state, and sends pedal changes promptly. The phone keeps one WebSocket motion write in flight and skips a motion tick if the DataChannel has a backlog. The relay drops duplicate or older sequences and drops motion if the receiving socket has a write backlog. The browser retains only the latest input. Race roll tapers during the last 40 ms before the existing 130 ms timeout. Maze input expires after 300 ms. A controller loss neutralizes both modes immediately. Both Race transports share the sequence across a switch. Game status changes publish immediately, with timer updates capped at roughly 5 Hz. Haptics are event-driven and impacts are throttled at both ends.
+
+See the [WebRTC prototype guide](docs/webrtc-controller.md) for pairing, the WebSocket override, ICE configuration, and measured RTT.
 
 ## Deploy on Railway
 

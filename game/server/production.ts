@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import QRCode from 'qrcode';
 import { version } from '../src/protocol/messages.ts';
 import { attachRelay } from './relay.ts';
+import { iceServers } from './ice.ts';
 
 const contentTypes: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -60,7 +61,8 @@ export async function startProduction({ port, publicOrigin, dist }: { port: numb
         const qr = await QRCode.toDataURL(JSON.stringify({ version, address, sessionId }),
           { margin: 4, width: 280, color: { dark: '#20251d', light: '#e9eddc' } });
         response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        return response.end(JSON.stringify({ version, address, gameAddress: address, sessionId, gameToken, qr }));
+        return response.end(JSON.stringify({ version, address, gameAddress: address, sessionId, gameToken, qr,
+          ...(new URL(request.url ?? '/', origin).searchParams.has('rtc') ? { iceServers: iceServers() } : {}) }));
       }
 
       const relative = path === '/' || path === '/race' || path === '/race/' ? '/index.html' : path;

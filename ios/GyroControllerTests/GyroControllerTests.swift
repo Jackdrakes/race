@@ -3,6 +3,39 @@ import XCTest
 @testable import GyroController
 
 final class GyroControllerTests: XCTestCase {
+    func testInputCadenceKeepsItsPhaseAndSkipsMissedTicks() {
+        let deadline = ContinuousClock().now
+        let interval = Duration.milliseconds(16)
+        let slightlyLate = deadline.advanced(by: .milliseconds(3))
+        XCTAssertEqual(ControllerInputCadence.nextDeadline(deadline, now: slightlyLate, interval: interval),
+                       deadline.advanced(by: interval))
+        let stalled = deadline.advanced(by: .milliseconds(140))
+        XCTAssertEqual(ControllerInputCadence.nextDeadline(deadline, now: stalled, interval: interval),
+                       stalled.advanced(by: interval))
+    }
+
+    func testRaceSensitivityKeepsTheDefaultAndIncreasesResponseAcrossTheScale() {
+        let attitude = simd_quatd(real: 1, imag: .zero)
+        let neutral = SIMD3<Double>(0, 0, -1)
+        let angle = Double.pi / 15
+        func roll(_ setting: Double, tilt: Double) -> Double {
+            var filter = MotionFilter()
+            filter.raceSteering = true
+            filter.raceSensitivity = setting
+            filter.sensitivity = 2.5
+            _ = filter.process(attitude, gravity: neutral, side: .bottomOnRight, dt: 0.1)
+            let gravity = SIMD3(0, -sin(tilt), -cos(tilt))
+            return filter.process(attitude, gravity: gravity, side: .bottomOnRight, dt: 0.1).input.roll
+        }
+
+        let standard = roll(15, tilt: angle)
+        let previous = (12 * (1 - exp(-0.1 * 97)) / 24 - 0.08) / 0.92
+        XCTAssertEqual(standard, previous, accuracy: 0.0001)
+        XCTAssertLessThan(roll(10, tilt: angle), standard)
+        XCTAssertGreaterThan(roll(20, tilt: angle), standard)
+        XCTAssertEqual(roll(20, tilt: -angle), -roll(20, tilt: angle), accuracy: 0.0001)
+    }
+
     func testPairingValidatesAndNormalizesManualAddress() {
         let pairing = Pairing(address: " 192.168.1.8:8787 ", sessionId: "ABCDEF123456 ")
         XCTAssertEqual(pairing.url?.absoluteString, "ws://192.168.1.8:8787/socket")

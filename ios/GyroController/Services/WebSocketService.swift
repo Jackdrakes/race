@@ -1,5 +1,13 @@
 import Foundation
 
+enum ControllerInputCadence {
+    static func nextDeadline(_ deadline: ContinuousClock.Instant, now: ContinuousClock.Instant,
+                             interval: Duration) -> ContinuousClock.Instant {
+        let next = deadline.advanced(by: interval)
+        return next > now ? next : now.advanced(by: interval)
+    }
+}
+
 @MainActor
 final class WebSocketService {
     enum Status: Equatable {
@@ -21,8 +29,18 @@ final class WebSocketService {
     var onState: ((WireProtocol.State?) -> Void)?
     var onHaptic: ((WireProtocol.Haptic) -> Void)?
     var readInput: () -> WireProtocol.Input = { .neutral }
-    var raceSampleTimestamp: (() -> TimeInterval?)?
     var frequency = 45.0
+    private lazy var rtc: RTCInput = {
+        let transport = RTCInput()
+        transport.signal = { [weak self] signal in
+            guard let self, let socket = self.socket else { return }
+            Task {
+                guard self.socket === socket else { return }
+                try? await self.send(.init(.rtcSignal, signal), on: socket)
+            }
+        }
+        return transport
+    }()
 
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -38,8 +56,6 @@ final class WebSocketService {
     private var inputWrite: Task<Void, Never>?
     private var inputSequence: UInt64 = 0
     private var pendingPedalChange = false
-    private var lastInputAt = -Double.infinity
-    private var lastRaceSample: TimeInterval?
     private var watchdog: Task<Void, Never>?
     private var retryTask: Task<Void, Never>?
     private var tries = 0
@@ -97,7 +113,7 @@ final class WebSocketService {
         retryTask = nil
         status = tries == 0 ? .connecting : .reconnecting
         let socket = session.webSocketTask(with: url)
-        socket.maximumMessageSize = 2048
+        socket.maximumMessageSize = 16_384
         self.socket = socket
         lastMessage = ProcessInfo.processInfo.systemUptime
         let game = game
@@ -120,7 +136,8 @@ final class WebSocketService {
 
     private func receive(on socket: URLSessionWebSocketTask, pairing: Pairing, game: WireProtocol.GameMode) async {
         do {
-            try await send(.init(.join, WireProtocol.Join(role: .controller, sessionId: pairing.sessionId, game: game)), on: socket)
+            try await send(.init(.join, WireProtocol.Join(role: .controller, sessionId: pairing.sessionId,
+                game: game, rtc: game == .race ? true : nil)), on: socket)
             while !Task.isCancelled {
                 let frame = try await socket.receive()
                 guard self.socket === socket, !Task.isCancelled else { return }
@@ -138,6 +155,12 @@ final class WebSocketService {
                     if status == .connected { onState?(state) }
                 case .haptic(let haptic):
                     if status == .connected { onHaptic?(haptic) }
+                case .rtcSignal(let signal):
+                    if game == .race && status == .connected { rtc.receive(signal) }
+                case .rtcProbe(let probe):
+                    if game == .race && status == .connected && !probe.echo {
+                        try await send(.init(.rtcProbe, WireProtocol.Probe(sequence: probe.sequence, echo: true)), on: socket)
+                    }
                 case .ping: break
                 case .error(let code):
                     if code == .roleBusy {
@@ -157,29 +180,38 @@ final class WebSocketService {
 
     private func setPeer(_ connected: Bool) {
         status = connected ? .connected : .waitingForGame
-        if !connected { onState?(nil) }
+        if !connected {
+            rtc.close()
+            onState?(nil)
+        }
     }
 
     private var inputInterval: Double { 1 / max(15, min(game == .race ? 120 : 60, frequency)) }
 
-    func offerInput(pedalChanged: Bool = false) {
-        guard status == .connected, let socket else { return }
-        if inputWrite != nil {
-            if pedalChanged { pendingPedalChange = true }
-            return
-        }
-        let now = ProcessInfo.processInfo.systemUptime
-        let elapsed = now - lastInputAt
-        guard pedalChanged || elapsed >= inputInterval - 0.001 else { return }
-        if !pedalChanged, game == .race, let raceSampleTimestamp, elapsed < 0.05 {
-            guard let latest = raceSampleTimestamp(), latest != lastRaceSample else { return }
-        }
-        lastInputAt = now
+    func sendPedalChange() {
+        guard status == .connected else { return }
+        pendingPedalChange = true
+        sendLatestInput()
+    }
+
+    private func sendLatestInput() {
+        guard status == .connected, let socket, inputWrite == nil else { return }
         let sequence = inputSequence
+        if game == .race, rtc.isOpen {
+            switch rtc.sendInput(.init(.input, readInput(), sequence: sequence)) {
+            case .sent:
+                inputSequence += 1
+                pendingPedalChange = false
+                return
+            case .congested: return
+            case .unavailable: break
+            }
+        }
+
         inputSequence += 1
+        pendingPedalChange = false
         inputWrite = Task { [weak self] in
             guard let self, self.socket === socket, !Task.isCancelled else { return }
-            let sample = self.raceSampleTimestamp?()
             do {
                 try await self.send(.init(.input, self.readInput(), sequence: sequence), on: socket)
             } catch {
@@ -187,22 +219,22 @@ final class WebSocketService {
                 return
             }
             guard self.socket === socket, !Task.isCancelled else { return }
-            self.lastRaceSample = sample
             self.inputWrite = nil
-            if self.pendingPedalChange {
-                self.pendingPedalChange = false
-                self.offerInput(pedalChanged: true)
-            }
+            if self.pendingPedalChange { self.sendLatestInput() }
         }
     }
 
     private func startSending(on socket: URLSessionWebSocketTask) {
         sendMotionTask?.cancel()
         sendMotionTask = Task { [weak self] in
+            let clock = ContinuousClock()
+            var deadline = clock.now
             while !Task.isCancelled {
                 guard let self, self.socket === socket else { return }
-                self.offerInput()
-                try? await Task.sleep(for: .seconds(self.inputInterval))
+                self.sendLatestInput()
+                deadline = ControllerInputCadence.nextDeadline(deadline, now: clock.now,
+                                                              interval: .seconds(self.inputInterval))
+                try? await clock.sleep(until: deadline)
             }
         }
     }
@@ -227,6 +259,7 @@ final class WebSocketService {
     }
 
     private func closeTasks() {
+        rtc.close()
         let previous = socket
         socket = nil
         receiveTask?.cancel()
@@ -239,8 +272,6 @@ final class WebSocketService {
         inputWrite = nil
         inputSequence = 0
         pendingPedalChange = false
-        lastInputAt = -Double.infinity
-        lastRaceSample = nil
         watchdog = nil
         retryTask = nil
         previous?.cancel(with: .goingAway, reason: nil)

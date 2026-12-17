@@ -12,7 +12,7 @@ export function isPrivateLanIPv4(address: string) {
 }
 
 type RelayOptions = { webOrigin: string; idleMs?: number; heartbeatMs?: number; hosted?: boolean };
-type Peer = { socket: WebSocket; alive: boolean; role?: Role; game: GameMode; sequence: number };
+type Peer = { socket: WebSocket; alive: boolean; role?: Role; game: GameMode; sequence: number; rtc?: boolean };
 type Session = {
   id: string;
   gameToken?: string;
@@ -23,7 +23,7 @@ type Session = {
 };
 
 export function attachRelay(http: Server, { webOrigin, idleMs = 600_000, heartbeatMs = 5000, hosted = false }: RelayOptions) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
   const sessions = new Map<string, Session>();
   const peers = new Set<Peer>();
   const maxSessions = 128;
@@ -61,8 +61,8 @@ export function attachRelay(http: Server, { webOrigin, idleMs = 600_000, heartbe
     peer.socket.close(1008, code);
   };
   const matchingController = ({ controller }: Session, game: GameMode) => controller?.game === game ? controller : undefined;
-  const peerStatus = (peer: Peer | undefined, peerConnected: boolean) =>
-    send(peer, { version, type: 'session.peer', payload: { peerConnected } });
+  const peerStatus = (peer: Peer | undefined, other?: Peer, type: 'session.ready' | 'session.peer' = 'session.peer') =>
+    send(peer, { version, type, payload: { peerConnected: !!other, ...(peer?.rtc && other?.rtc ? { rtc: true } : {}) } });
   http.on('upgrade', (request, socket, head) => {
     const address = request.socket.remoteAddress ?? '';
     const loopback = address.startsWith('127.');
@@ -89,20 +89,20 @@ export function attachRelay(http: Server, { webOrigin, idleMs = 600_000, heartbe
       if (!session) return;
       if (peer.role === 'controller' && session.controller === peer) {
         session.controller = undefined;
-        peerStatus(session.games[peer.game], false);
+        peerStatus(session.games[peer.game]);
       } else if (peer.role === 'game' && session.games[peer.game] === peer) {
         delete session.games[peer.game];
         delete session.states[peer.game];
-        peerStatus(matchingController(session, peer.game), false);
+        peerStatus(matchingController(session, peer.game));
       }
       expireWhenEmpty(session);
     });
     socket.on('message', (data, isBinary) => {
       const message = isBinary ? undefined : decodeMessage(data.toString());
-      if (!message) return fail(peer, 'invalid_message');
+      if (!message || (message.type !== 'rtc.signal' && Buffer.byteLength(data.toString()) > 2048)) return fail(peer, 'invalid_message');
       if (!session) {
         if (message.type !== 'session.join') return fail(peer, 'invalid_message');
-        const { role, sessionId, game = 'maze', gameToken } = message.payload;
+        const { role, sessionId, game = 'maze', gameToken, rtc } = message.payload;
         const requested = sessions.get(sessionId);
         if (!requested) return fail(peer, 'invalid_session');
         if (role === 'game' && (hosted ? origin !== webOrigin || gameToken !== requested.gameToken : !loopback)) {
@@ -115,13 +115,22 @@ export function attachRelay(http: Server, { webOrigin, idleMs = 600_000, heartbe
         session = requested;
         peer.role = role;
         peer.game = game;
+        peer.rtc = game === 'race' && rtc === true;
         const other = role === 'game' ? matchingController(session, game) : session.games[game];
         if (role === 'game') session.games[game] = peer;
         else session.controller = peer;
-        send(peer, { version, type: 'session.ready', payload: { peerConnected: !!other } });
-        peerStatus(other, true);
+        peerStatus(peer, other, 'session.ready');
+        peerStatus(other, peer);
         const state = session.states[game];
         if (role === 'controller' && state) send(peer, state);
+        return;
+      }
+      if (message.type === 'rtc.signal' || message.type === 'rtc.probe') {
+        const other = peer.role === 'game' ? matchingController(session, peer.game) : session.games[peer.game];
+        const allowed = message.type === 'rtc.signal'
+          ? message.payload.kind === 'stop' || message.payload.kind === (peer.role === 'game' ? 'offer' : 'answer')
+          : message.payload.echo === (peer.role === 'controller');
+        if (allowed && peer.rtc && other?.rtc) send(other, message);
         return;
       }
       if (peer.role === 'controller') {

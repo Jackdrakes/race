@@ -1,8 +1,10 @@
 import { networkInterfaces } from 'node:os';
+import { appendFile } from 'node:fs/promises';
 import QRCode from 'qrcode';
 import { createServer, preview, type Plugin, type ViteDevServer } from 'vite';
 import { isPrivateLanIPv4, startRelay } from './relay.ts';
 import { version } from '../src/protocol/messages.ts';
+import { iceServers } from './ice.ts';
 
 function portFromEnv(value: string | undefined, fallback: number) {
   const port = value === undefined ? fallback : Number(value);
@@ -43,6 +45,22 @@ const pairingPlugin: Plugin = {
 };
 
 function attachPairing(middleware: ViteDevServer['middlewares']) {
+  const traceFile = process.env.GYRO_CONTROLLER_TRACE_FILE;
+  if (traceFile) middleware.use('/api/controller-trace', async (request, response) => {
+    if (request.method !== 'POST' || request.headers.host !== `127.0.0.1:${webPort}`
+      || request.headers.origin !== webOrigin) { response.writeHead(403).end(); return; }
+    try {
+      let body = '';
+      for await (const chunk of request) {
+        body += chunk;
+        if (body.length > 32000) { response.writeHead(413).end(); return; }
+      }
+      const entries: unknown = JSON.parse(body);
+      if (!Array.isArray(entries) || entries.length > 120) { response.writeHead(400).end(); return; }
+      await appendFile(traceFile, entries.map(entry => JSON.stringify(entry) + '\n').join(''), { mode: 0o600 });
+      response.writeHead(204).end();
+    } catch { response.writeHead(400).end(); }
+  });
   middleware.use('/api/pairing', async (request, response) => {
     if (request.method !== 'GET' || request.headers.host !== `127.0.0.1:${webPort}`
       || (request.headers.origin && request.headers.origin !== webOrigin)) {
@@ -57,7 +75,8 @@ function attachPairing(middleware: ViteDevServer['middlewares']) {
       }
       const qr = cached ? await cached.qr : null;
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(JSON.stringify({ version, address, gameAddress, sessionId, qr }));
+      response.end(JSON.stringify({ version, address, gameAddress, sessionId, qr,
+        ...(new URL(request.url ?? '/', webOrigin).searchParams.has('rtc') ? { iceServers: iceServers() } : {}) }));
     } catch {
       cached = undefined;
       if (!response.headersSent) response.writeHead(500);
