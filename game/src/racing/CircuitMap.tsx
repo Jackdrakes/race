@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type PointerEvent } from 'react';
-import { corners, createTrack, type Circuit, type TrackPoint } from './track.ts';
+import { corners, createTrack, isStockMonza, type Circuit, type TrackPoint } from './track.ts';
 
 const mapWidth = 840;
 const mapDepth = 430;
@@ -76,14 +76,18 @@ export function CircuitMap({ circuit, editing, selected, onSelect, onMove }: Pro
       const { width, height } = element.getBoundingClientRect();
       const pixelRatio = Math.min(2, devicePixelRatio);
       element.width = width * pixelRatio; element.height = height * pixelRatio;
-      const scale = Math.min(width / mapWidth, height / mapDepth);
-      const x = (width - mapWidth * scale) / 2, y = (height - mapDepth * scale) / 2;
+      const minX = Math.min(...circuit.points.map(point => point.x)) - 65;
+      const minZ = Math.min(...circuit.points.map(point => point.z)) - 65;
+      const worldWidth = Math.max(...circuit.points.map(point => point.x)) + 65 - minX;
+      const worldDepth = Math.max(...circuit.points.map(point => point.z)) + 65 - minZ;
+      const scale = Math.min(width / worldWidth, height / worldDepth);
+      const x = (width - worldWidth * scale) / 2 - minX * scale;
+      const y = (height - worldDepth * scale) / 2 - minZ * scale;
       projection.current = { scale, x, y };
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      context.fillStyle = '#222e2c'; context.fillRect(0, 0, width, height);
+      context.drawImage(background.current!, 0, 0, width, height);
       context.translate(x, y);
       context.scale(scale, scale);
-      context.drawImage(background.current!, 0, 0, mapWidth, mapDepth);
       const path = new Path2D();
       track.samples.forEach((point, index) => index ? path.lineTo(point.x, point.z) : path.moveTo(point.x, point.z));
       path.closePath();
@@ -110,23 +114,23 @@ export function CircuitMap({ circuit, editing, selected, onSelect, onMove }: Pro
       }
       context.restore();
       context.fillStyle = '#e6eee5';
-      context.font = '600 10px ui-monospace, monospace';
-      context.fillText('START / FINISH', stripe.position.x - 38, stripe.position.z + 29);
+      context.font = `600 ${Math.max(10, 10 / scale)}px ui-monospace, monospace`;
+      context.fillText('START / FINISH', stripe.position.x - 38 / scale, stripe.position.z + 15 / scale);
 
-      if (!editing && circuit.name === 'Monza GP' && circuit.points.length === 35) {
-        const offsets = [[6, 36], [28, 4], [23, -12], [5, -21], [-11, -28], [-1, -25]];
+      if (!editing && isStockMonza(circuit)) {
+        const offsets = [[-34, 12], [36, -8], [-24, 10], [16, -10], [22, 12], [-26, 12], [29, 10]];
         corners.forEach(({ name, index }, i) => {
           const point = circuit.points[index];
           const [dx, dy] = offsets[i];
-          const lx = point.x + dx, ly = point.z + dy;
+          const lx = point.x + dx / scale, ly = point.z + dy / scale;
           context.beginPath(); context.moveTo(point.x, point.z); context.lineTo(lx, ly);
-          context.strokeStyle = '#fd9a6b'; context.lineWidth = 1; context.stroke();
+          context.strokeStyle = '#fd9a6b'; context.lineWidth = 1 / scale; context.stroke();
           context.fillStyle = '#fd9a6b';
-          context.beginPath(); context.arc(point.x, point.z, 3, 0, Math.PI * 2); context.fill();
-          context.font = '600 10px ui-monospace, monospace';
+          context.beginPath(); context.arc(point.x, point.z, 2.5 / scale, 0, Math.PI * 2); context.fill();
+          context.font = `600 ${Math.max(10, 10 / scale)}px ui-monospace, monospace`;
           const labelWidth = context.measureText(name.toUpperCase()).width;
-          const left = Math.min(mapWidth - labelWidth - 10, lx - labelWidth / 2);
-          context.fillStyle = '#182320ee'; context.fillRect(left - 4, ly - 10, labelWidth + 8, 15);
+          const left = Math.max((4 - x) / scale, Math.min((width - 4 - x) / scale - labelWidth, lx - labelWidth / 2));
+          context.fillStyle = '#182320ee'; context.fillRect(left - 4 / scale, ly - 10 / scale, labelWidth + 8 / scale, 15 / scale);
           context.fillStyle = '#eff1e3'; context.fillText(name.toUpperCase(), left, ly + 1);
         });
       }
@@ -134,14 +138,11 @@ export function CircuitMap({ circuit, editing, selected, onSelect, onMove }: Pro
       if (editing) {
         circuit.points.forEach((point, i) => {
           const active = selected === i;
-          context.beginPath(); context.arc(point.x, point.z, active ? 7 : 4.2, 0, Math.PI * 2);
+          context.beginPath(); context.arc(point.x, point.z, (active ? 7 : 4.2) / scale, 0, Math.PI * 2);
           context.fillStyle = active ? '#fc8759' : '#ebecdb'; context.fill();
           context.strokeStyle = '#141c1b'; context.lineWidth = 1.5; context.stroke();
         });
       }
-      const vignette = context.createRadialGradient(420, 200, 188, 420, 215, 485);
-      vignette.addColorStop(0, '#11191b00'); vignette.addColorStop(1, '#10181780');
-      context.fillStyle = vignette; context.fillRect(0, 0, mapWidth, mapDepth);
     };
     const observer = new ResizeObserver(render);
     observer.observe(element);

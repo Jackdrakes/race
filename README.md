@@ -35,7 +35,7 @@ Stop the dev server before starting preview on the default ports.
 
 ## Race Lab
 
-Open [Race Lab](http://127.0.0.1:5173/race) from the same web server. The starter circuit is a shortened, flat study of Monza's GP layout. It follows the named corner sequence, with dimensions adapted for the browser race. [Real circuit reference](https://www.formula1.com/en/information/italy-autodromo-nazionale-monza.FiJN1jnQlRLeHqOxIt13m)
+Open [Race Lab](http://127.0.0.1:5173/race) from the same web server. The stock race follows Monza’s full GP circuit, with an 11 m road, estimated elevation, and Blender-authored kerbs and run-off. [Track data and Blender workflow](docs/features-3.md)
 
 - **Circuit** lets you move control points, set track width, and add or remove points. The first point is the start and finish line. Layouts autosave locally and can be moved between browsers as JSON.
 - **Export Blender mesh** saves the road surface as a Z-up Wavefront OBJ in metres. Import it in Blender with **File → Import → Wavefront (.obj)**. Use JSON for layouts you want to reopen in the planner.

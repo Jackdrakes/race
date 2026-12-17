@@ -8,7 +8,7 @@ import { CircuitMap } from './CircuitMap.tsx';
 import { cars, disposeObject, loadCar } from './garage.ts';
 import { createRace, type RaceReadout } from './race.ts';
 import { createRaceSound } from './sound.ts';
-import { corners, createTrack, exportRoad, monza, parseCircuit, type Circuit, type TrackPoint } from './track.ts';
+import { corners, createTrack, exportRoad, isStockMonza, maxControlPoints, monza, parseCircuit, upgradeSavedMonza, type Circuit, type TrackPoint } from './track.ts';
 import './racing.css';
 
 const key = 'gyro.race.circuit.v1';
@@ -20,7 +20,7 @@ const timeLabel = (seconds: number) => {
 function restore(): Circuit {
   try {
     const value = localStorage.getItem(key);
-    return value ? parseCircuit(JSON.parse(value)) : monza;
+    return value ? upgradeSavedMonza(parseCircuit(JSON.parse(value))) : monza;
   } catch { return monza; }
 }
 
@@ -67,9 +67,8 @@ export function RacingPage() {
   const carInput = useRef<HTMLInputElement>(null);
   const track = useMemo(() => createTrack(circuit), [circuit]);
   const car = cars[carIndex];
-  const stock = circuit.name === monza.name && circuit.points.length === monza.points.length;
-  const defaultLayout = stock && circuit.width === monza.width && circuit.points.every((point, index) =>
-    point.x === monza.points[index].x && point.z === monza.points[index].z);
+  const stock = isStockMonza(circuit);
+  const defaultLayout = stock;
   const filename = circuit.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'gyro-circuit';
 
   useEffect(() => { document.title = 'Race Lab · Gyro'; }, []);
@@ -183,13 +182,13 @@ export function RacingPage() {
   }
 
   function movePoint(index: number, point: TrackPoint) {
-    const next = { x: Math.round(Math.max(20, Math.min(820, point.x))), z: Math.round(Math.max(20, Math.min(410, point.z))) };
+    const next = { x: Math.round(Math.max(0, Math.min(6000, point.x))), z: Math.round(Math.max(0, Math.min(6000, point.z))) };
     setCircuit(current => {
       if ([-1, 1].some(offset => {
         const nearby = current.points[(current.points.length + index + offset) % current.points.length];
         return Math.hypot(nearby.x - next.x, nearby.z - next.z) < 4;
       })) return current;
-      return { ...current, points: current.points.map((p, i) => i === index ? next : p) };
+      return { ...current, points: current.points.map((p, i) => i === index ? { ...p, ...next } : p) };
     });
   }
 
@@ -198,7 +197,13 @@ export function RacingPage() {
     setCircuit(current => {
       const a = current.points[index], b = current.points[(index + 1) % current.points.length];
       const points = [...current.points];
-      points.splice(index + 1, 0, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+      points.splice(index + 1, 0, {
+        x: (a.x + b.x) / 2,
+        z: (a.z + b.z) / 2,
+        ...(a.elevation === undefined && b.elevation === undefined ? {} : {
+          elevation: ((a.elevation ?? 0) + (b.elevation ?? 0)) / 2,
+        }),
+      });
       return { ...current, points };
     });
     setSelected(index + 1);
@@ -265,7 +270,7 @@ export function RacingPage() {
         <div>
           <div className="rl-location"><span />{stock ? 'MONZA, ITALY' : 'CUSTOM CIRCUIT'}</div>
           <h1>{circuit.name}</h1>
-          <p>{stock ? 'Autodromo Nazionale Monza · GP layout study' : 'Custom layout · Closed circuit'}</p>
+          <p>{stock ? 'Autodromo Nazionale Monza · GP circuit' : 'Custom layout · Closed circuit'}</p>
         </div>
         <div className="rl-actions">
           <details className="rl-pairing">
@@ -337,7 +342,7 @@ export function RacingPage() {
                   onChange={event => setCircuit({ ...circuit, width: Number(event.target.value) })} />
               </label>
               <div className="rl-inline">
-                <button className="rl-button" onClick={addPoint} disabled={circuit.points.length >= 120}>Add point</button>
+                <button className="rl-button" onClick={addPoint} disabled={circuit.points.length >= maxControlPoints}>Add point</button>
                 <button className="rl-button" onClick={removePoint} disabled={selected <= 0 || circuit.points.length <= 4}>Remove point</button>
               </div>
               {selected >= 0 && circuit.points[selected] && <div className="rl-coordinate">
@@ -346,7 +351,7 @@ export function RacingPage() {
               </div>}
             </> : stock ? <ol className="rl-corners">
               {corners.map((corner, index) => <li key={corner.name}>
-                <span>{String(index + 1).padStart(2, '0')}</span><div><strong>{corner.name}</strong><small>{corner.note}</small></div>
+                <span>{String(index + 1).padStart(2, '0')}</span><div><strong>{corner.name}</strong></div>
               </li>)}
             </ol> : <p className="rl-muted">Select Edit circuit to reposition points and set the road width.</p>}
             <div className="rl-files">
@@ -411,6 +416,7 @@ export function RacingPage() {
       </section>}
       <footer className="rl-footer">
         <span>{saved ? 'Circuit saved on this device' : 'Browser storage unavailable. Export JSON to save.'}</span>
+        {stock && <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>}
         {stock && <a href="https://www.formula1.com/en/information/italy-autodromo-nazionale-monza.FiJN1jnQlRLeHqOxIt13m" target="_blank" rel="noreferrer">Real circuit reference ↗</a>}
       </footer>
     </main>

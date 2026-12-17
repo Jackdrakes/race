@@ -21,20 +21,21 @@ export function makeCar(car: Car, color: string = car.color) {
   const glass = new THREE.MeshStandardMaterial({ color: '#273a54', metalness: 0.25, roughness: 0.16 });
   const lamps = new THREE.MeshBasicMaterial({ color: '#fff4ca' });
   const formula = car.id === 'formula';
-  box(group, paint, [formula ? 1.24 : 1.98, .44, 3.87], 0, .58, 0);
+  box(group, paint, [formula ? 1.24 : 1.98, .44, formula ? 4.56 : 3.87], 0, .58, 0);
   box(group, formula ? paint : glass, [formula ? .66 : 1.65, .32, formula ? 2.14 : 1.75], 0, .92, formula ? .45 : -.18);
   box(group, carbon, [formula ? .55 : 1.45, .21, .72], 0, 1.11, -.32);
-  box(group, paint, [2.07, .13, .45], 0, .34, 1.98);
-  box(group, carbon, [1.75, .10, .42], 0, 1.09, -1.78);
+  box(group, paint, [2.07, .13, .45], 0, .34, formula ? 2.30 : 1.98);
+  box(group, carbon, [1.75, .10, .42], 0, 1.09, formula ? -2.18 : -1.78);
   for (const x of [-1, 1]) {
     box(group, lamps, [.27, .10, .035], x * .62, .64, 1.95);
-    for (const z of [-1.23, 1.26]) {
+    for (const z of formula ? [-1.7, 1.7] : [-1.23, 1.26]) {
       const tire = new THREE.Mesh(new THREE.CylinderGeometry(.44, .44, .42, 14), carbon);
       tire.rotation.z = Math.PI / 2;
       tire.position.set(x * (formula ? .98 : .89), .44, z);
       group.add(tire);
     }
   }
+  if (formula) group.scale.x = .798;
   return group;
 }
 

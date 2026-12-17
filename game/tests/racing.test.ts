@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Mesh, PerspectiveCamera, Texture, Vector3 } from 'three';
+import { Box3, Mesh, PerspectiveCamera, Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createTrack, exportRoad, monza, monzaOpeningEndSample, parseCircuit, recordCheckpoint, rettifiloEndSample, upcomingBrakingBoard } from '../src/racing/track.ts';
+import { corners, createTrack, exportRoad, monza, parseCircuit, recordCheckpoint, upcomingBrakingBoard } from '../src/racing/track.ts';
 import { steeringFromRoll, steeringRate, stepDrive } from '../src/racing/drive.ts';
+import { cars, makeCar } from '../src/racing/garage.ts';
 import { createChaseCamera, wrapAngle } from '../src/racing/chaseCamera.ts';
 
 test('circuit rounds trips and its sampled road closes with exportable faces', () => {
   const circuit = parseCircuit(JSON.parse(JSON.stringify(monza)));
   assert.deepEqual(circuit, monza);
   const track = createTrack(circuit);
-  assert.ok(track.length > 1400 && track.length < 2200);
+  assert.ok(Math.abs(track.length - 5793) < 5);
+  assert.equal(circuit.width, 11);
+  const heights = track.samples.map(point => point.y);
+  assert.ok(Math.abs(Math.max(...heights) - Math.min(...heights) - 12.8) < .15);
   assert.ok(track.point(0).position.distanceTo(track.point(track.length).position) < 0.001);
   const offset = track.point(0, 4).position;
   assert.ok(Math.abs(track.nearest(offset.x, offset.z).distance - 4) < 0.2);
@@ -38,43 +42,38 @@ test('Blender road and braking boards align with the built-in track', async () =
   scene.updateMatrixWorld(true);
 
   const track = createTrack(monza);
-  const { samples, sides } = track;
-  const sections = [
-    { asphaltName: 'Rettifilo_Asphalt', first: 0, last: rettifiloEndSample },
-    { asphaltName: 'Roggia_Asphalt', first: rettifiloEndSample, last: monzaOpeningEndSample },
-    { asphaltName: 'Monza_Closing_Asphalt', first: monzaOpeningEndSample, last: samples.length },
-  ];
-  const roads: Mesh[] = [];
-  for (const { asphaltName, first, last } of sections) {
-    const expectedVertices = (last - first + 1) * 2;
-
-    const asphalt = scene.getObjectByName(asphaltName);
-    assert.ok(asphalt instanceof Mesh);
-    roads.push(asphalt);
-    const attribute = asphalt.geometry.attributes.position;
-    const vertices = Array.from({ length: attribute.count }, (_, i) =>
-      new Vector3().fromBufferAttribute(attribute, i).applyMatrix4(asphalt.matrixWorld));
-    assert.equal(vertices.length, expectedVertices);
-    assert.equal(asphalt.geometry.index!.count, (last - first) * 6);
-    for (let i = first; i <= last; i++) {
-      const index = i % samples.length;
-      for (const offset of [-monza.width / 2, monza.width / 2]) {
-        const edge = samples[index].clone().addScaledVector(sides[index], offset).setY(.039);
-        assert.ok(vertices.some(vertex => vertex.distanceTo(edge) < .001), `Road edge is misaligned at sample ${i}`);
+  const asphalt = scene.getObjectByName('Monza_Asphalt');
+  const paint = scene.getObjectByName('White_Edge_Line');
+  assert.ok(asphalt instanceof Mesh && paint instanceof Mesh);
+  const surroundings: Mesh[] = [];
+  scene.traverse(object => {
+    if (object instanceof Mesh && /^(Monza_Surrounding_Ground|Grass_Verge|Paved_Road_Margin)|_Runoff/.test(object.name)) {
+      surroundings.push(object);
+    }
+  });
+  assert.ok(surroundings.length > 0);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const sampleSpacing = track.length / track.samples.length;
+  for (let i = 0; i < track.samples.length; i++) {
+    for (const offset of [-4.65, .23, 4.65]) {
+      const { position } = track.point((i + .37) * sampleSpacing, offset);
+      ray.ray.origin.copy(position).setY(50);
+      const hits: ReturnType<Raycaster["intersectObject"]> = ray.intersectObject(asphalt, false);
+      assert.equal(hits.length, 1, `Expected one asphalt layer at sample ${i}, offset ${offset}`);
+      assert.ok(Math.abs(hits[0].point.y - position.y - .039) < .06);
+      if (i % 9 === 0) {
+        ray.far = 50 - hits[0].point.y - .002;
+        assert.equal(ray.intersectObjects(surroundings, false).length, 0, `Clear asphalt at sample ${i}, offset ${offset}`);
+        ray.far = Infinity;
       }
     }
   }
-  assert.ok(roads.every(road => road.material === roads[0].material), 'All sections share the asphalt material');
 
-  const zones = [
-    { boardName: 'Braking_marker', turnInPoint: 4, distances: [150, 100, 50] },
-    { boardName: 'Roggia_Braking_Marker', turnInPoint: 13, distances: [150, 100, 50] },
-    { boardName: 'Lesmo_Braking_Marker', turnInPoint: 16, distances: [50] },
-    { boardName: 'Ascari_Braking_Marker', turnInPoint: 23, distances: [150, 100, 50] },
-    { boardName: 'Alboreto_Braking_Marker', turnInPoint: 30, distances: [150, 100, 50] },
-  ];
-  const groups = zones.map(({ boardName, turnInPoint, distances }) => {
-    const { x, z } = monza.points[turnInPoint];
+  const zones = corners.filter(({ name }) => ['Rettifilo', 'Roggia', 'Ascari', 'Alboreto'].includes(name));
+  const groups = zones.map(({ name, entryIndex }) => {
+    const boardName = name + '_Braking_Marker';
+    const distances = [150, 100, 50];
+    const { x, z } = monza.points[entryIndex];
     const turnIn = track.nearest(x, z).progress;
     return distances.map(distanceMeters => {
       const board = scene.getObjectByName(`${boardName}_${distanceMeters}_m`);
@@ -86,6 +85,22 @@ test('Blender road and braking boards align with the built-in track', async () =
       return { atMeters, distanceMeters };
     });
   });
+  const kerbs: Mesh[] = [];
+  scene.traverse(object => {
+    if (object instanceof Mesh && /_Kerb(?:_|$)/.test(object.name)) kerbs.push(object);
+  });
+  assert.ok(kerbs.length > 0);
+  let crest = 0;
+  for (const kerb of kerbs) {
+    const vertices = kerb.geometry.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const p = new Vector3().fromBufferAttribute(vertices, i).applyMatrix4(kerb.matrixWorld);
+      const road = track.point(track.nearest(p.x, p.z).progress).position;
+      crest = Math.max(crest, p.y - road.y - .039);
+    }
+  }
+  assert.ok(crest >= .08 && crest <= .18);
+
   const allBoards = groups.flat();
   for (const [i, board] of allBoards.entries()) {
     assert.equal(upcomingBrakingBoard(allBoards, board.atMeters - 10), board.distanceMeters);
@@ -94,6 +109,20 @@ test('Blender road and braking boards align with the built-in track', async () =
     const upcoming = next && next.atMeters - board.atMeters <= 80 ? next.distanceMeters : undefined;
     assert.equal(upcomingBrakingBoard(allBoards, board.atMeters + 5), upcoming);
   }
+});
+
+test('Monza follows clockwise corner directions and the Formula car is sized in metres', () => {
+  const track = createTrack(monza);
+  for (const name of ['Curva Grande', 'Lesmo 1', 'Lesmo 2', 'Alboreto']) {
+    const corner = corners.find(candidate => candidate.name === name)!;
+    const { x, z } = monza.points[corner.index];
+    const { progress } = track.nearest(x, z);
+    const turn = wrapAngle(track.point(progress + 20).angle - track.point(progress - 20).angle);
+    assert.ok(turn < -.04, name);
+  }
+  const shape = new Box3().setFromObject(makeCar(cars[0])).getSize(new Vector3());
+  assert.ok(Math.abs(shape.x - 1.9) < .025);
+  assert.ok(shape.z > 4.7 && shape.z < 5.1);
 });
 
 test('race laps require ordered forward checkpoints and the finish line', () => {
@@ -124,11 +153,13 @@ test('chase view dampens sudden steering corrections across the angle wrap', () 
   assert.ok(change > 0 && change < .04);
 });
 
-test('chase view previews the next Rettifilo curb and eases its field of view under braking', () => {
+test('chase view eases its field of view under braking', () => {
   const camera = new PerspectiveCamera(65, 2.4, .5, 500);
   const chase = createChaseCamera(camera);
   const track = createTrack(monza);
-  for (let distance = 398; distance <= 448; distance += .35) {
+  const entry = monza.points[corners[0].entryIndex];
+  const approach = track.nearest(entry.x, entry.z).progress - 26;
+  for (let distance = approach - 50; distance <= approach; distance += .35) {
     const car = track.point(distance, -1.7);
     chase(1 / 60, car.position, car.angle, 34, {
       heading: track.point(distance).angle,
@@ -136,11 +167,11 @@ test('chase view previews the next Rettifilo curb and eases its field of view un
     });
   }
   camera.updateMatrixWorld();
-  const nextCurb = track.point(500, monza.width / 2).position.project(camera);
+  const nextCurb = track.point(approach + 45, monza.width / 2).position.project(camera);
   assert.ok(Math.abs(nextCurb.x) < .25 && Math.abs(nextCurb.y) < 1 && nextCurb.z < 1);
   const approachFov = camera.fov;
   assert.ok(approachFov > 67 && approachFov < 71);
-  const brakedCar = track.point(448, -1.7);
+  const brakedCar = track.point(approach, -1.7);
   chase(1 / 60, brakedCar.position, brakedCar.angle, 4);
   assert.ok(approachFov - camera.fov < .25);
   for (let frame = 0; frame < 90; frame++) chase(1 / 60, brakedCar.position, brakedCar.angle, 0);

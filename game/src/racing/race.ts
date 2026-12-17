@@ -15,21 +15,13 @@ export type RaceReadout = {
   timing?: { framesPerSecond: number; stepsPerSecond: number };
 };
 
-function ribbon(track: Track, from: number, to: number, y: number, material: THREE.Material,
-  skipFoldedEdges = false) {
+function ribbon(track: Track, from: number, to: number, y: number, material: THREE.Material) {
   const vertices = track.samples.flatMap((p, index) => [from, to].flatMap(offset => {
     const edge = p.clone().addScaledVector(track.sides[index], offset);
-    return [edge.x, y, edge.z];
+    return [edge.x, edge.y + y, edge.z];
   }));
   const indices = track.samples.flatMap((_, index) => {
     const a = index * 2, b = (index + 1) % track.samples.length * 2;
-    if (skipFoldedEdges) {
-      const delta = track.samples[(index + 1) % track.samples.length].clone().sub(track.samples[index]);
-      const advances = (fromIndex: number, toIndex: number) =>
-        (vertices[toIndex * 3] - vertices[fromIndex * 3]) * delta.x
-        + (vertices[toIndex * 3 + 2] - vertices[fromIndex * 3 + 2]) * delta.z > .25 * delta.lengthSq();
-      if (!advances(a, b) || !advances(a + 1, b + 1)) return [];
-    }
     return [a, a + 1, b, b, a + 1, b + 1];
   });
   const geometry = new THREE.BufferGeometry();
@@ -53,7 +45,10 @@ function checkerboard(track: Track, width: number) {
     }
   }
   group.rotation.y = stripe.angle;
-  group.position.copy(stripe.position).setY(.09);
+  group.position.copy(stripe.position);
+  group.position.y += .09;
+  group.rotation.order = 'YXZ';
+  group.rotation.x = -Math.atan((track.point(2).position.y - track.point(-2).position.y) / 4);
   return group;
 }
 
@@ -74,10 +69,15 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
 
   const track = createTrack(circuit);
   const road = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: .97, side: THREE.DoubleSide });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1900, 1900), road('#46583d'));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(420, -.025, 212);
-  scene.add(ground);
+  const bounds = new THREE.Box3().setFromPoints(track.samples);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const trackSize = bounds.getSize(new THREE.Vector3());
+  if (!trackSection) {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(trackSize.x + 1400, trackSize.z + 1400), road('#46583d'));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(center.x, bounds.min.y - .025, center.z);
+    scene.add(ground);
+  }
   const width = circuit.width;
   const brakingBoards: { atMeters: number; distanceMeters: number }[] = [];
   if (trackSection) {
@@ -101,11 +101,13 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     brakingBoards.sort((a, b) => a.atMeters - b.atMeters);
     scene.add(trackSection);
   }
-  scene.add(ribbon(track, -width * .79, width * .79, .015, road('#727568')));
-  if (!trackSection) scene.add(ribbon(track, -width / 2, width / 2, .039, road('#343a40')));
-  const white = road('#e9e8dc');
-  scene.add(ribbon(track, -width / 2 + .18, -width / 2 + .42, .045, white, !!trackSection));
-  scene.add(ribbon(track, width / 2 - .42, width / 2 - .18, .045, white, !!trackSection));
+  if (!trackSection) {
+    scene.add(ribbon(track, -width * .79, width * .79, .015, road('#727568')));
+    scene.add(ribbon(track, -width / 2, width / 2, .039, road('#343a40')));
+    const white = road('#e9e8dc');
+    scene.add(ribbon(track, -width / 2 + .18, -width / 2 + .42, .045, white));
+    scene.add(ribbon(track, width / 2 - .42, width / 2 - .18, .045, white));
+  }
   scene.add(checkerboard(track, width));
 
   const matrix = new THREE.Matrix4(), orientation = new THREE.Quaternion();
@@ -118,7 +120,7 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     for (let i = 0; i < track.samples.length; i++) {
       for (const [sideIndex, side] of [-1, 1].entries()) {
         const p = track.point(i * track.length / track.samples.length, side * (width / 2 + .34));
-        matrix.compose(p.position.setY(.07), orientation.setFromAxisAngle(up, p.angle), unit);
+        matrix.compose(p.position.addScaledVector(up, .07), orientation.setFromAxisAngle(up, p.angle), unit);
         const instance = i * 2 + sideIndex;
         curbs.setMatrixAt(instance, matrix);
         curbs.setColorAt(instance, i % 2 ? red : concrete);
@@ -133,11 +135,13 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
   const location = new THREE.Vector3(), scale = new THREE.Vector3(), foliage = new THREE.Color();
   let treeCount = 0;
   for (let i = 0; i < 1040 && treeCount < 760; i++) {
-    const x = random() * 1090 - 130, z = random() * 660 - 115;
-    if (track.nearest(x, z).distance < width * .97 + 5) continue;
+    const x = bounds.min.x - 85 + random() * (trackSize.x + 170);
+    const z = bounds.min.z - 85 + random() * (trackSize.z + 170);
+    const roadPoint = track.nearest(x, z);
+    if (roadPoint.distance < width + 14) continue;
     const size = 2.5 + random() * 4.3;
     const height = size * (1.1 + random() * .6);
-    matrix.compose(location.set(x, height * .85, z), orientation.setFromAxisAngle(up, random() * 6), scale.set(size, height, size));
+    matrix.compose(location.set(x, (trackSection ? track.point(roadPoint.progress).position.y - .7 : bounds.min.y) + height * .85, z), orientation.setFromAxisAngle(up, random() * 6), scale.set(size, height, size));
     trees.setMatrixAt(treeCount, matrix);
     trees.setColorAt(treeCount++, foliage.setHSL(.22 + random() * .09, .20 + random() * .20, .17 + random() * .15));
   }
@@ -189,7 +193,8 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     for (const rival of rivals) {
       const sample = track.point(rival.distance, rival.lane);
       rival.object.position.copy(sample.position);
-      rival.object.rotation.y = sample.angle;
+      const grade = (track.point(rival.distance + 2).position.y - track.point(rival.distance - 2).position.y) / 4;
+      rival.object.rotation.set(-Math.atan(grade), sample.angle, 0, 'YXZ');
       if (countdown > 0) continue;
       const turn = Math.abs(wrapAngle(track.point(rival.distance + 23).angle - sample.angle));
       const target = Math.max(16, (46 + rival.lane * 1.2) - turn * 22);
@@ -225,7 +230,7 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     player.position.addScaledVector(forward, speed * step);
     const contactRadius = 2.4;
     for (const rival of rivals) {
-      const separation = player.position.clone().sub(rival.object.position);
+      const separation = player.position.clone().sub(rival.object.position).setY(0);
       const distance = separation.length();
       if (distance > contactRadius + .6) rival.touching = false;
       if (distance <= .01 || distance >= contactRadius) continue;
@@ -240,7 +245,11 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
       player.position.addScaledVector(separation, (contactRadius - distance) / distance);
       speed *= .88;
     }
-    player.rotation.y = heading;
+    const contact = track.nearest(player.position.x, player.position.z, hint);
+    const surface = track.point(contact.progress);
+    const grade = (track.point(contact.progress + 2).position.y - track.point(contact.progress - 2).position.y) / 4;
+    player.position.y = surface.position.y;
+    player.rotation.set(-Math.atan(grade) * Math.cos(heading - surface.angle), heading, 0, 'YXZ');
     if (!offTrack && speed > 0) {
       const next = recordCheckpoint(road.progress, previous, nextCheckpoint, track.length);
       if (next !== nextCheckpoint && next % 4 === 1) {
