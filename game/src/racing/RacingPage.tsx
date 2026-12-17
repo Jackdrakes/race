@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import monzaOpeningUrl from '../../assets/monza-opening.glb?url';
+import monzaFullUrl from '../../assets/monza-full.glb?url';
 import { ConnectionBadge, Pairing, type ConnectionState, type PairingInfo } from '../components/Pairing.tsx';
 import { connectGame } from '../network/gameConnection.ts';
 import { CircuitMap } from './CircuitMap.tsx';
 import { cars, disposeObject, loadCar } from './garage.ts';
 import { createRace, type RaceReadout } from './race.ts';
 import { createRaceSound } from './sound.ts';
-import { corners, createTrack, exportRoad, monza, monzaOpeningEndSample, parseCircuit, type Circuit, type TrackPoint } from './track.ts';
+import { corners, createTrack, exportRoad, monza, parseCircuit, type Circuit, type TrackPoint } from './track.ts';
 import './racing.css';
 
 const key = 'gyro.race.circuit.v1';
@@ -234,7 +234,7 @@ export function RacingPage() {
       trackRequest.current = request;
       setLoadingTrack(true);
       try {
-        const response = await fetch(monzaOpeningUrl, { signal: request.signal });
+        const response = await fetch(monzaFullUrl, { signal: request.signal });
         if (!response.ok) throw new Error('Track download failed.');
         const { scene } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
         if (request.signal.aborted) {
@@ -353,9 +353,6 @@ export function RacingPage() {
               <button onClick={() => circuitInput.current?.click()}>Import JSON <span>↑</span></button>
               <button onClick={() => download(JSON.stringify(circuit, null, 2), filename + '.json')}>Export JSON <span>↓</span></button>
               <button onClick={() => download(exportRoad(circuit), filename + '-road.obj')}>Export Blender mesh <span>↓</span></button>
-              {defaultLayout && <button onClick={() => download(exportRoad(monza, monzaOpeningEndSample), 'monza-opening-road.obj')}>
-                Export opening section <span>↓</span>
-              </button>}
               {!defaultLayout && <button onClick={() => { setCircuit(monza); setSelected(-1); setError(''); }}>Restore Monza layout <span>↺</span></button>}
               <input ref={circuitInput} type="file" accept=".json,application/json" hidden onChange={importCircuit} />
             </div>

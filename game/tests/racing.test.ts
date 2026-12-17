@@ -31,7 +31,7 @@ test('circuit import rejects invalid road widths and malformed points', () => {
 });
 
 test('Blender road and braking boards align with the built-in track', async () => {
-  const file = await readFile(new URL('../assets/monza-opening.glb', import.meta.url));
+  const file = await readFile(new URL('../assets/monza-full.glb', import.meta.url));
   // The geometry test runs in Node. Browsers decode the embedded track textures.
   const loader = new GLTFLoader().register(() => ({ name: 'TestTextures', loadTexture: async () => new Texture() }));
   const { scene } = await loader.parseAsync(Uint8Array.from(file).buffer, '');
@@ -40,15 +40,13 @@ test('Blender road and braking boards align with the built-in track', async () =
   const track = createTrack(monza);
   const { samples, sides } = track;
   const sections = [
-    { asphaltName: 'Rettifilo_Asphalt', boardName: 'Braking_marker', first: 0, last: rettifiloEndSample, turnInPoint: 4 },
-    { asphaltName: 'Roggia_Asphalt', boardName: 'Roggia_Braking_Marker', first: rettifiloEndSample, last: monzaOpeningEndSample, turnInPoint: 13 },
+    { asphaltName: 'Rettifilo_Asphalt', first: 0, last: rettifiloEndSample },
+    { asphaltName: 'Roggia_Asphalt', first: rettifiloEndSample, last: monzaOpeningEndSample },
+    { asphaltName: 'Monza_Closing_Asphalt', first: monzaOpeningEndSample, last: samples.length },
   ];
   const roads: Mesh[] = [];
   for (const { asphaltName, first, last } of sections) {
-    const obj = exportRoad(monza, last, first).split('\n');
     const expectedVertices = (last - first + 1) * 2;
-    assert.equal(obj.filter(line => line.startsWith('v ')).length, expectedVertices);
-    assert.equal(obj.filter(line => line.startsWith('f ')).length, last - first);
 
     const asphalt = scene.getObjectByName(asphaltName);
     assert.ok(asphalt instanceof Mesh);
@@ -57,19 +55,28 @@ test('Blender road and braking boards align with the built-in track', async () =
     const vertices = Array.from({ length: attribute.count }, (_, i) =>
       new Vector3().fromBufferAttribute(attribute, i).applyMatrix4(asphalt.matrixWorld));
     assert.equal(vertices.length, expectedVertices);
+    assert.equal(asphalt.geometry.index!.count, (last - first) * 6);
     for (let i = first; i <= last; i++) {
+      const index = i % samples.length;
       for (const offset of [-monza.width / 2, monza.width / 2]) {
-        const edge = samples[i].clone().addScaledVector(sides[i], offset).setY(.039);
+        const edge = samples[index].clone().addScaledVector(sides[index], offset).setY(.039);
         assert.ok(vertices.some(vertex => vertex.distanceTo(edge) < .001), `Road edge is misaligned at sample ${i}`);
       }
     }
   }
-  assert.equal(roads[0].material, roads[1].material, 'Both authored sections reuse the asphalt material');
+  assert.ok(roads.every(road => road.material === roads[0].material), 'All sections share the asphalt material');
 
-  const groups = sections.map(({ boardName, turnInPoint }) => {
+  const zones = [
+    { boardName: 'Braking_marker', turnInPoint: 4, distances: [150, 100, 50] },
+    { boardName: 'Roggia_Braking_Marker', turnInPoint: 13, distances: [150, 100, 50] },
+    { boardName: 'Lesmo_Braking_Marker', turnInPoint: 16, distances: [50] },
+    { boardName: 'Ascari_Braking_Marker', turnInPoint: 23, distances: [150, 100, 50] },
+    { boardName: 'Alboreto_Braking_Marker', turnInPoint: 30, distances: [150, 100, 50] },
+  ];
+  const groups = zones.map(({ boardName, turnInPoint, distances }) => {
     const { x, z } = monza.points[turnInPoint];
     const turnIn = track.nearest(x, z).progress;
-    return [150, 100, 50].map(distanceMeters => {
+    return distances.map(distanceMeters => {
       const board = scene.getObjectByName(`${boardName}_${distanceMeters}_m`);
       assert.ok(board);
       assert.equal(board.userData.brakingDistanceMeters, distanceMeters);
@@ -80,13 +87,12 @@ test('Blender road and braking boards align with the built-in track', async () =
     });
   });
   const allBoards = groups.flat();
-  for (const boards of groups) {
-    assert.equal(upcomingBrakingBoard(allBoards, boards[0].atMeters - 76), undefined);
-    assert.equal(upcomingBrakingBoard(allBoards, boards[0].atMeters - 30), 150);
-    assert.equal(upcomingBrakingBoard(allBoards, boards[0].atMeters + 3), 150);
-    assert.equal(upcomingBrakingBoard(allBoards, boards[0].atMeters + 5), 100);
-    assert.equal(upcomingBrakingBoard(allBoards, boards[1].atMeters + 5), 50);
-    assert.equal(upcomingBrakingBoard(allBoards, boards[2].atMeters + 5), undefined);
+  for (const [i, board] of allBoards.entries()) {
+    assert.equal(upcomingBrakingBoard(allBoards, board.atMeters - 10), board.distanceMeters);
+    assert.equal(upcomingBrakingBoard(allBoards, board.atMeters + 3), board.distanceMeters);
+    const next = allBoards[i + 1];
+    const upcoming = next && next.atMeters - board.atMeters <= 80 ? next.distanceMeters : undefined;
+    assert.equal(upcomingBrakingBoard(allBoards, board.atMeters + 5), upcoming);
   }
 });
 

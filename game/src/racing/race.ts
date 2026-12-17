@@ -4,7 +4,7 @@ import { createChaseCamera, wrapAngle } from './chaseCamera.ts';
 import { disposeObject, makeCar, cars, type Car } from './garage.ts';
 import { steeringFromRoll, steeringRate, stepDrive } from './drive.ts';
 import { lightRace } from './lighting.ts';
-import { createTrack, monzaOpeningEndSample, recordCheckpoint, upcomingBrakingBoard, type Circuit, type Track } from './track.ts';
+import { createTrack, recordCheckpoint, upcomingBrakingBoard, type Circuit, type Track } from './track.ts';
 
 const step = 1 / 120;
 
@@ -16,13 +16,12 @@ export type RaceReadout = {
 };
 
 function ribbon(track: Track, from: number, to: number, y: number, material: THREE.Material,
-  firstSegment = 0, skipFoldedEdges = false) {
+  skipFoldedEdges = false) {
   const vertices = track.samples.flatMap((p, index) => [from, to].flatMap(offset => {
     const edge = p.clone().addScaledVector(track.sides[index], offset);
     return [edge.x, y, edge.z];
   }));
-  const indices = track.samples.slice(firstSegment).flatMap((_, offset) => {
-    const index = firstSegment + offset;
+  const indices = track.samples.flatMap((_, index) => {
     const a = index * 2, b = (index + 1) % track.samples.length * 2;
     if (skipFoldedEdges) {
       const delta = track.samples[(index + 1) % track.samples.length].clone().sub(track.samples[index]);
@@ -80,7 +79,6 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
   ground.position.set(420, -.025, 212);
   scene.add(ground);
   const width = circuit.width;
-  const firstGeneratedSegment = trackSection ? monzaOpeningEndSample : 0;
   const brakingBoards: { atMeters: number; distanceMeters: number }[] = [];
   if (trackSection) {
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -104,27 +102,30 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     scene.add(trackSection);
   }
   scene.add(ribbon(track, -width * .79, width * .79, .015, road('#727568')));
-  scene.add(ribbon(track, -width / 2, width / 2, .039, road('#343a40'), firstGeneratedSegment));
+  if (!trackSection) scene.add(ribbon(track, -width / 2, width / 2, .039, road('#343a40')));
   const white = road('#e9e8dc');
-  scene.add(ribbon(track, -width / 2 + .18, -width / 2 + .42, .045, white, 0, !!trackSection));
-  scene.add(ribbon(track, width / 2 - .42, width / 2 - .18, .045, white, 0, !!trackSection));
+  scene.add(ribbon(track, -width / 2 + .18, -width / 2 + .42, .045, white, !!trackSection));
+  scene.add(ribbon(track, width / 2 - .42, width / 2 - .18, .045, white, !!trackSection));
   scene.add(checkerboard(track, width));
 
-  const markerGeometry = new THREE.BoxGeometry(.85, .09, 2.55);
-  const curbs = new THREE.InstancedMesh(markerGeometry, road('#ffffff'), (track.samples.length - firstGeneratedSegment) * 2);
   const matrix = new THREE.Matrix4(), orientation = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0), unit = new THREE.Vector3(1, 1, 1);
-  const red = new THREE.Color('#db5143'), concrete = new THREE.Color('#e7e6d9');
-  for (let i = firstGeneratedSegment; i < track.samples.length; i++) {
-    for (const [sideIndex, side] of [-1, 1].entries()) {
-      const p = track.point(i * track.length / track.samples.length, side * (width / 2 + .34));
-      matrix.compose(p.position.setY(.07), orientation.setFromAxisAngle(up, p.angle), unit);
-      const instance = (i - firstGeneratedSegment) * 2 + sideIndex;
-      curbs.setMatrixAt(instance, matrix);
-      curbs.setColorAt(instance, i % 2 ? red : concrete);
+  const curbs = trackSection ? undefined : new THREE.InstancedMesh(
+    new THREE.BoxGeometry(.85, .09, 2.55), road('#ffffff'), track.samples.length * 2,
+  );
+  if (curbs) {
+    const red = new THREE.Color('#db5143'), concrete = new THREE.Color('#e7e6d9');
+    for (let i = 0; i < track.samples.length; i++) {
+      for (const [sideIndex, side] of [-1, 1].entries()) {
+        const p = track.point(i * track.length / track.samples.length, side * (width / 2 + .34));
+        matrix.compose(p.position.setY(.07), orientation.setFromAxisAngle(up, p.angle), unit);
+        const instance = i * 2 + sideIndex;
+        curbs.setMatrixAt(instance, matrix);
+        curbs.setColorAt(instance, i % 2 ? red : concrete);
+      }
     }
+    scene.add(curbs);
   }
-  scene.add(curbs);
 
   let seed = 3452;
   const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
@@ -310,7 +311,7 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     window.removeEventListener('blur', clear);
     if (replacement) model.removeFromParent();
     trackSection?.removeFromParent();
-    curbs.dispose();
+    curbs?.dispose();
     trees.dispose();
     disposeObject(scene);
     renderer.dispose();
