@@ -103,6 +103,9 @@
 .rl-race-view { height: clamp(325px, calc(100svh - 373px), 740px); position: relative; }
 .rl-viewport { position: absolute; inset: 0; }
 .rl-viewport canvas { display: block; width: 100%; height: 100%; }
+.rl-braking-board { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: grid; gap: 2px; min-width: 108px; padding: 7px 12px; border: 2px solid #15191c; border-radius: 5px; background: #f8f8ee; color: #15191c; text-align: center; pointer-events: none; }
+.rl-braking-board span { font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.rl-braking-board strong { font: 800 25px/1.1 var(--rl-mono); white-space: nowrap; }
 .rl-countdown, .rl-result { position: absolute; inset: 0; display: grid; place-items: center; }
 .rl-countdown { font: 900 88px var(--rl-mono); color: white; text-shadow: 0 3px 15px black; pointer-events: none; }
 .rl-offroad { position: absolute; left: 15px; bottom: 15px; background: #20262ce9; padding: 9px; border-radius: 6px; color: var(--rl-orange); font: 12px var(--rl-mono); }

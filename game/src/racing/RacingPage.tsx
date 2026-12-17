@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import monzaOpeningUrl from '../../assets/monza-opening.glb?url';
 import { ConnectionBadge, Pairing, type ConnectionState, type PairingInfo } from '../components/Pairing.tsx';
 import { connectGame } from '../network/gameConnection.ts';
 import { CircuitMap } from './CircuitMap.tsx';
 import { cars, disposeObject, loadCar } from './garage.ts';
 import { createRace, type RaceReadout } from './race.ts';
 import { createRaceSound } from './sound.ts';
-import { corners, createTrack, exportRoad, monza, parseCircuit, type Circuit, type TrackPoint } from './track.ts';
+import { corners, createTrack, exportRoad, monza, monzaOpeningEndSample, parseCircuit, type Circuit, type TrackPoint } from './track.ts';
 import './racing.css';
 
 const key = 'gyro.race.circuit.v1';
@@ -40,6 +42,8 @@ export function RacingPage() {
   const [customCar, setCustomCar] = useState('');
   const [heading, setHeading] = useState(0);
   const [loadingCar, setLoadingCar] = useState(false);
+  const [loadingTrack, setLoadingTrack] = useState(false);
+  const [trackLoadFailed, setTrackLoadFailed] = useState(false);
   const [laps, setLaps] = useState(2);
   const [race, setRace] = useState<number | null>(null);
   const [readout, setReadout] = useState<RaceReadout>();
@@ -56,6 +60,8 @@ export function RacingPage() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(true);
   const model = useRef<Object3D>(undefined);
+  const trackSection = useRef<Object3D>(undefined);
+  const trackRequest = useRef<AbortController>(undefined);
   const view = useRef<HTMLDivElement>(null);
   const circuitInput = useRef<HTMLInputElement>(null);
   const carInput = useRef<HTMLInputElement>(null);
@@ -99,6 +105,8 @@ export function RacingPage() {
   }, [circuit]);
   useEffect(() => () => {
     if (model.current) disposeObject(model.current);
+    trackRequest.current?.abort();
+    if (trackSection.current) disposeObject(trackSection.current);
     sound.current?.dispose();
     sound.current = undefined;
   }, []);
@@ -108,17 +116,19 @@ export function RacingPage() {
     setReadout(undefined);
     if (!view.current) return;
     try {
-      const disposeRace = createRace(view.current, circuit, car, laps, model.current, heading * Math.PI / 180, readout => {
-        setReadout(readout);
-        sound.current?.update({ ...readout, speed: readout.speed / 3.6, active: !readout.finished && !document.hidden });
-        controller.current?.publish({
-          status: readout.finished ? 'completed' : readout.countdown ? 'ready' : 'playing',
-          elapsedTime: readout.time,
+      const disposeRace = createRace(view.current, circuit, car, laps, model.current, heading * Math.PI / 180,
+        defaultLayout ? trackSection.current : undefined,
+        readout => {
+          setReadout(readout);
+          sound.current?.update({ ...readout, speed: readout.speed / 3.6, active: !readout.finished && !document.hidden });
+          controller.current?.publish({
+            status: readout.finished ? 'completed' : readout.countdown ? 'ready' : 'playing',
+            elapsedTime: readout.time,
+          });
+        }, () => controller.current?.readInput(), (effect, intensity, sharpness) => {
+          controller.current?.effect(effect, intensity, sharpness);
+          if (effect === 'collision') sound.current?.crash(intensity);
         });
-      }, () => controller.current?.readInput(), (effect, intensity, sharpness) => {
-        controller.current?.effect(effect, intensity, sharpness);
-        if (effect === 'collision') sound.current?.crash(intensity);
-      });
       const silence = () => sound.current?.update({ speed: 0, throttle: false, offTrack: false, active: false });
       const onVisibility = () => { if (document.hidden) silence(); };
       document.addEventListener('visibilitychange', onVisibility);
@@ -132,7 +142,7 @@ export function RacingPage() {
       setRace(null);
       setError('The 3D race could not start. Enable WebGL 2 and try again.');
     }
-  }, [race, circuit, car, laps, heading]);
+  }, [race, circuit, car, laps, heading, defaultLayout]);
 
   async function importCircuit(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -208,13 +218,39 @@ export function RacingPage() {
     }
   }
 
-  function start() {
+  async function start(useGeneratedTrack = false) {
+    if (trackRequest.current) return;
+    setTrackLoadFailed(false);
     try {
       parseCircuit(circuit);
       setError('');
       setAudio(soundEnabled);
-      setRace(0);
-    } catch (error) { setError(error instanceof Error ? error.message : 'Check the circuit before starting.'); }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Check the circuit before starting.');
+      return;
+    }
+    if (defaultLayout && !useGeneratedTrack && !trackSection.current) {
+      const request = new AbortController();
+      trackRequest.current = request;
+      setLoadingTrack(true);
+      try {
+        const response = await fetch(monzaOpeningUrl, { signal: request.signal });
+        if (!response.ok) throw new Error('Track download failed.');
+        const { scene } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+        if (request.signal.aborted) {
+          disposeObject(scene);
+          return;
+        }
+        trackSection.current = scene;
+      } catch {
+        if (!request.signal.aborted) setTrackLoadFailed(true);
+        return;
+      } finally {
+        trackRequest.current = undefined;
+        if (!request.signal.aborted) setLoadingTrack(false);
+      }
+    }
+    setRace(0);
   }
 
   return <div className="rl">
@@ -254,8 +290,8 @@ export function RacingPage() {
             setAudio(!soundEnabled);
           }}>{soundEnabled ? 'Sound on' : 'Sound off'}</button>
           {race === null ? <>
-            <button className="rl-button" onClick={() => { setEditing(!editing); setPanel('track'); }} aria-pressed={editing}>{editing ? 'Done editing' : 'Edit circuit'}</button>
-            <button className="rl-button rl-primary" onClick={start} disabled={loadingCar}>Start race <span aria-hidden="true">↗</span></button>
+            <button className="rl-button" onClick={() => { setEditing(!editing); setPanel('track'); }} aria-pressed={editing} disabled={loadingTrack}>{editing ? 'Done editing' : 'Edit circuit'}</button>
+            <button className="rl-button rl-primary" onClick={() => void start()} disabled={loadingCar || loadingTrack}>Start race <span aria-hidden="true">↗</span></button>
           </> : <>
             <button className="rl-button" onClick={() => { setRace(null); setReadout(undefined); }}>Back to planner</button>
             <button className="rl-button rl-primary" onClick={() => setRace(race + 1)}>Restart race</button>
@@ -263,7 +299,12 @@ export function RacingPage() {
         </div>
       </div>
       {error && <p className="rl-error" role="alert">{error}</p>}
-      {race === null ? <div className="rl-grid">
+      {loadingTrack && <p role="status">Loading Monza track…</p>}
+      {trackLoadFailed && defaultLayout && race === null && <>
+        <p className="rl-error" role="alert">The Monza track could not be loaded. Start race to retry, or use the generated track.</p>
+        <button className="rl-button" onClick={() => void start(true)} disabled={loadingCar}>Start with generated track</button>
+      </>}
+      {race === null ? <div className="rl-grid" inert={loadingTrack}>
         <section className="rl-card rl-stage" aria-label="Circuit planner">
           <div className="rl-section-heading">
             <div><span className="rl-section-icon" aria-hidden="true">◈</span><strong>Circuit map</strong></div>
@@ -312,6 +353,9 @@ export function RacingPage() {
               <button onClick={() => circuitInput.current?.click()}>Import JSON <span>↑</span></button>
               <button onClick={() => download(JSON.stringify(circuit, null, 2), filename + '.json')}>Export JSON <span>↓</span></button>
               <button onClick={() => download(exportRoad(circuit), filename + '-road.obj')}>Export Blender mesh <span>↓</span></button>
+              {defaultLayout && <button onClick={() => download(exportRoad(monza, monzaOpeningEndSample), 'monza-opening-road.obj')}>
+                Export opening section <span>↓</span>
+              </button>}
               {!defaultLayout && <button onClick={() => { setCircuit(monza); setSelected(-1); setError(''); }}>Restore Monza layout <span>↺</span></button>}
               <input ref={circuitInput} type="file" accept=".json,application/json" hidden onChange={importCircuit} />
             </div>
@@ -352,6 +396,10 @@ export function RacingPage() {
         </div>
         <div className="rl-race-view">
           <div ref={view} className="rl-viewport" />
+          {readout?.brakingBoard !== undefined && <div className="rl-braking-board">
+            <span>Braking board</span>
+            <strong>{readout.brakingBoard} m</strong>
+          </div>}
           {!!readout?.countdown && <div className="rl-countdown" role="status">{readout.countdown}</div>}
           {readout?.offTrack && !readout.finished && <div className="rl-offroad">OFF TRACK <span>Steer back or hold brake to reverse</span></div>}
           {readout?.finished && <div className="rl-result">

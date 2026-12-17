@@ -1,25 +1,36 @@
 import * as THREE from 'three';
 import type { ControllerInput, Haptic } from '../protocol/messages.ts';
+import { createChaseCamera, wrapAngle } from './chaseCamera.ts';
 import { disposeObject, makeCar, cars, type Car } from './garage.ts';
 import { steeringFromRoll, steeringRate, stepDrive } from './drive.ts';
-import { createTrack, recordCheckpoint, type Circuit, type Track } from './track.ts';
+import { lightRace } from './lighting.ts';
+import { createTrack, monzaOpeningEndSample, recordCheckpoint, upcomingBrakingBoard, type Circuit, type Track } from './track.ts';
 
 const step = 1 / 120;
-const wrapAngle = (radians: number) => Math.atan2(Math.sin(radians), Math.cos(radians));
 
 export type RaceReadout = {
   time: number; speed: number; lap: number; position: number; throttle: boolean; reversing: boolean;
   countdown: number; finished: boolean; offTrack: boolean; bestLap: number | null;
+  brakingBoard?: number;
   timing?: { framesPerSecond: number; stepsPerSecond: number };
 };
 
-function ribbon(track: Track, from: number, to: number, y: number, material: THREE.Material) {
+function ribbon(track: Track, from: number, to: number, y: number, material: THREE.Material,
+  firstSegment = 0, skipFoldedEdges = false) {
   const vertices = track.samples.flatMap((p, index) => [from, to].flatMap(offset => {
     const edge = p.clone().addScaledVector(track.sides[index], offset);
     return [edge.x, y, edge.z];
   }));
-  const indices = track.samples.flatMap((_, index) => {
+  const indices = track.samples.slice(firstSegment).flatMap((_, offset) => {
+    const index = firstSegment + offset;
     const a = index * 2, b = (index + 1) % track.samples.length * 2;
+    if (skipFoldedEdges) {
+      const delta = track.samples[(index + 1) % track.samples.length].clone().sub(track.samples[index]);
+      const advances = (fromIndex: number, toIndex: number) =>
+        (vertices[toIndex * 3] - vertices[fromIndex * 3]) * delta.x
+        + (vertices[toIndex * 3 + 2] - vertices[fromIndex * 3 + 2]) * delta.z > .25 * delta.lengthSq();
+      if (!advances(a, b) || !advances(a + 1, b + 1)) return [];
+    }
     return [a, a + 1, b, b, a + 1, b + 1];
   });
   const geometry = new THREE.BufferGeometry();
@@ -48,22 +59,19 @@ function checkerboard(track: Track, width: number) {
 }
 
 export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: number,
-  replacement: THREE.Object3D | undefined, headingOffset: number, onReadout: (readout: RaceReadout) => void, readController: () => ControllerInput | undefined,
+  replacement: THREE.Object3D | undefined, headingOffset: number, trackSection: THREE.Object3D | undefined,
+  onReadout: (readout: RaceReadout) => void, readController: () => ControllerInput | undefined,
   onHaptic: (effect: Haptic['payload']['effect'], intensity: number, sharpness: number) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.19;
   renderer.domElement.setAttribute('aria-label', 'Three-dimensional chase camera');
   host.append(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#a0bfd9');
-  scene.fog = new THREE.FogExp2('#a0bfd9', .0038);
   const camera = new THREE.PerspectiveCamera(65, 1, .5, 500);
-  scene.add(new THREE.HemisphereLight('#dbeaff', '#66704b', 2.3));
-  const sun = new THREE.DirectionalLight('#ffdeb2', 2.0);
-  sun.position.set(-40, 65, 25);
-  scene.add(sun);
+  const chase = createChaseCamera(camera);
+  const sky = lightRace(scene);
 
   const track = createTrack(circuit);
   const road = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: .97, side: THREE.DoubleSide });
@@ -72,24 +80,48 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
   ground.position.set(420, -.025, 212);
   scene.add(ground);
   const width = circuit.width;
+  const firstGeneratedSegment = trackSection ? monzaOpeningEndSample : 0;
+  const brakingBoards: { atMeters: number; distanceMeters: number }[] = [];
+  if (trackSection) {
+    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const boardPosition = new THREE.Vector3();
+    trackSection.traverse(object => {
+      const distanceMeters = object.userData.brakingDistanceMeters;
+      if (typeof distanceMeters === 'number' && Number.isFinite(distanceMeters) && distanceMeters > 0) {
+        object.getWorldPosition(boardPosition);
+        const { progress: atMeters } = track.nearest(boardPosition.x, boardPosition.z);
+        brakingBoards.push({ atMeters, distanceMeters });
+      }
+      if (!(object instanceof THREE.Mesh)) return;
+      for (const material of [object.material].flat()) {
+        if (material instanceof THREE.MeshStandardMaterial && material.map && material.map.anisotropy !== anisotropy) {
+          material.map.anisotropy = anisotropy;
+          material.map.needsUpdate = true;
+        }
+      }
+    });
+    brakingBoards.sort((a, b) => a.atMeters - b.atMeters);
+    scene.add(trackSection);
+  }
   scene.add(ribbon(track, -width * .79, width * .79, .015, road('#727568')));
-  scene.add(ribbon(track, -width / 2, width / 2, .039, road('#343a40')));
+  scene.add(ribbon(track, -width / 2, width / 2, .039, road('#343a40'), firstGeneratedSegment));
   const white = road('#e9e8dc');
-  scene.add(ribbon(track, -width / 2 + .18, -width / 2 + .42, .045, white));
-  scene.add(ribbon(track, width / 2 - .42, width / 2 - .18, .045, white));
+  scene.add(ribbon(track, -width / 2 + .18, -width / 2 + .42, .045, white, 0, !!trackSection));
+  scene.add(ribbon(track, width / 2 - .42, width / 2 - .18, .045, white, 0, !!trackSection));
   scene.add(checkerboard(track, width));
 
   const markerGeometry = new THREE.BoxGeometry(.85, .09, 2.55);
-  const curbs = new THREE.InstancedMesh(markerGeometry, road('#ffffff'), track.samples.length * 2);
+  const curbs = new THREE.InstancedMesh(markerGeometry, road('#ffffff'), (track.samples.length - firstGeneratedSegment) * 2);
   const matrix = new THREE.Matrix4(), orientation = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0), unit = new THREE.Vector3(1, 1, 1);
   const red = new THREE.Color('#db5143'), concrete = new THREE.Color('#e7e6d9');
-  for (let i = 0; i < track.samples.length; i++) {
+  for (let i = firstGeneratedSegment; i < track.samples.length; i++) {
     for (const [sideIndex, side] of [-1, 1].entries()) {
       const p = track.point(i * track.length / track.samples.length, side * (width / 2 + .34));
       matrix.compose(p.position.setY(.07), orientation.setFromAxisAngle(up, p.angle), unit);
-      curbs.setMatrixAt(i * 2 + sideIndex, matrix);
-      curbs.setColorAt(i * 2 + sideIndex, i % 2 ? red : concrete);
+      const instance = (i - firstGeneratedSegment) * 2 + sideIndex;
+      curbs.setMatrixAt(instance, matrix);
+      curbs.setColorAt(instance, i % 2 ? red : concrete);
     }
   }
   scene.add(curbs);
@@ -144,7 +176,7 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
   window.addEventListener('keyup', keyUp);
   window.addEventListener('blur', clear);
   const held = (...codes: string[]) => codes.some(code => keys.has(code));
-  const forward = new THREE.Vector3(), cameraTarget = new THREE.Vector3(), look = new THREE.Vector3();
+  const forward = new THREE.Vector3();
   let frame = 0, accumulator = 0, lastUpdate = performance.now(), lastReadout = -Infinity;
   let offTrack = false, position = 4, progress = 0;
   let timingStart = lastUpdate, frameCount = 0, stepCount = 0;
@@ -252,16 +284,19 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
       frameCount = 0;
       stepCount = 0;
     }
-    forward.set(Math.sin(heading), 0, Math.cos(heading));
-    cameraTarget.copy(player.position).addScaledVector(forward, -11).setY(5.9);
-    camera.position.lerp(cameraTarget, camera.position.lengthSq() ? 1 - Math.exp(-elapsed * 23) : 1);
-    look.copy(player.position).addScaledVector(forward, 10).setY(1);
-    camera.lookAt(look);
+    const side = track.sides[hint];
+    const guide = !offTrack && speed > 3 ? {
+      heading: Math.atan2(side.z, -side.x),
+      aheadHeading: track.point(previous + 13 + Math.min(21, speed * .34)).angle,
+    } : undefined;
+    chase(elapsed, player.position, heading, speed, guide);
+    sky.position.copy(camera.position);
     renderer.render(scene, camera);
     if (now - lastReadout > 80) {
       lastReadout = now;
       onReadout({ speed: Math.round(Math.abs(speed) * 3.6), throttle: accelerating, reversing: speed < -.1,
         time, lap: Math.min(laps, Math.ceil(nextCheckpoint / 4)),
+        brakingBoard: speed > 0 && !offTrack && !finished ? upcomingBrakingBoard(brakingBoards, previous) : undefined,
         position, countdown: Math.ceil(countdown), finished, offTrack, bestLap, timing });
     }
     frame = requestAnimationFrame(draw);
@@ -274,6 +309,7 @@ export function createRace(host: HTMLElement, circuit: Circuit, car: Car, laps: 
     window.removeEventListener('keyup', keyUp);
     window.removeEventListener('blur', clear);
     if (replacement) model.removeFromParent();
+    trackSection?.removeFromParent();
     curbs.dispose();
     trees.dispose();
     disposeObject(scene);

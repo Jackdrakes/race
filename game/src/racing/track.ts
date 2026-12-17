@@ -14,6 +14,10 @@ export const monza: Circuit = {
   ].map(([x, z]) => ({ x, z })),
 };
 
+// Join samples for the authored Rettifilo and Roggia road meshes.
+export const rettifiloEndSample = 208;
+export const monzaOpeningEndSample = 310;
+
 export const corners = [
   { name: 'Rettifilo', index: 5, note: 'Heavy braking into the opening chicane' },
   { name: 'Curva Grande', index: 10, note: 'Fast, sweeping right-hander' },
@@ -83,6 +87,11 @@ export function createTrack(circuit: Circuit) {
 
 export type Track = ReturnType<typeof createTrack>;
 
+export function upcomingBrakingBoard(boards: readonly { atMeters: number; distanceMeters: number }[], progress: number) {
+  // Keep the board visible slightly past its post, then show the next one.
+  return boards.find(board => progress <= board.atMeters + 4 && board.atMeters - progress <= 75)?.distanceMeters;
+}
+
 export function recordCheckpoint(progress: number, previous: number, nextCheckpoint: number, length: number) {
   const forward = (progress - previous + length) % length;
   if (!forward || forward > length / 8) return nextCheckpoint;
@@ -91,14 +100,17 @@ export function recordCheckpoint(progress: number, previous: number, nextCheckpo
   return distance > 0 && distance <= forward ? nextCheckpoint + 1 : nextCheckpoint;
 }
 
-export function exportRoad(circuit: Circuit) {
+export function exportRoad(circuit: Circuit, endSample?: number, firstSample = 0) {
   const { samples, sides } = createTrack(circuit);
-  const vertices = samples.flatMap((p, i) => [-1, 1].map(sign => {
-    const edge = p.clone().addScaledVector(sides[i], sign * circuit.width / 2);
+  const start = endSample === undefined ? 0 : firstSample;
+  const section = endSample === undefined ? samples : samples.slice(start, endSample + 1);
+  const vertices = section.flatMap((p, i) => [-1, 1].map(sign => {
+    const edge = p.clone().addScaledVector(sides[start + i], sign * circuit.width / 2);
     return 'v ' + edge.x.toFixed(3) + ' ' + (420 - edge.z).toFixed(3) + ' 0';
   }));
-  const faces = samples.map((_, i) => {
-    const a = i * 2 + 1, b = ((i + 1) % samples.length) * 2 + 1;
+  const segmentCount = section.length - (endSample === undefined ? 0 : 1);
+  const faces = Array.from({ length: segmentCount }, (_, i) => {
+    const a = i * 2 + 1, b = ((i + 1) % section.length) * 2 + 1;
     return 'f ' + [a, a + 1, b + 1, b].join(' ');
   });
   return ['# Gyro circuit road, metres, Z up', 'o Gyro_Road', ...vertices, ...faces, ''].join('\n');
